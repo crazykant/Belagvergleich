@@ -8,6 +8,9 @@ export const tsd = (n) => n.toLocaleString('de-DE');
 export const mehrzahl = (n, eins, viele) => `${tsd(n)} ${n === 1 ? eins : viele}`;
 export const tag = (iso) => iso?.split('-').reverse().map((x) => +x).join('.') ?? '';
 export const monatstag = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+// Titel im Browser-Tab, je Ansicht ein eigener
+const HAUPT = document.title;
+export const titel = (t) => { document.title = t ? `${t} | Belagfinder` : HAUPT; };
 // Rückfrage vor allem, was etwas löscht. Der Fokus liegt auf dem harmlosen Knopf, Esc bricht ab.
 export const rueckfrage = (titel, text, ja, nein) => new Promise((fertig) => {
   const d = $('dialog');

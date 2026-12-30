@@ -1,5 +1,6 @@
 import type { Config, Context } from '@netlify/functions'
 import { ARTEN, GENUG, METRIKEN } from '../../public/metriken.js'
+import { umwelt } from '../lib/anfrage.mts'
 import { sql } from '../lib/db.mts'
 import { adresse, esc, seite } from '../lib/geruest.mjs'
 import { werte } from '../lib/werte.mts'
@@ -18,7 +19,7 @@ const antwort = (test: boolean, text: string, typ: string, status = 200) =>
       'Content-Type': `${typ}; charset=utf-8`,
       'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
       'Strict-Transport-Security': 'max-age=31536000', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-      ...(Netlify.env.get('OEFFENTLICH') === 'ja' && !test ? {} : { 'X-Robots-Tag': 'noindex' }),
+      ...(umwelt('OEFFENTLICH') === 'ja' && !test ? {} : { 'X-Robots-Tag': 'noindex' }),
       ...(status === 200 ? { 'Cache-Control': 'public, max-age=0, must-revalidate', 'Netlify-CDN-Cache-Control': 'public, durable, max-age=86400, stale-while-revalidate=3600', 'Netlify-Cache-Tag': 'register,werte' } : { 'Cache-Control': 'no-store' }),
     },
   })
@@ -42,7 +43,7 @@ export default async (req: Request, context: Context) => {
     const { marken, zahl: alle, am } = await register(), nach = new Map([...marken.keys()].map((m) => [adresse(m), m]))
     if (pfad === '/sitemap.xml') {
       // Marken mit weniger als 5 Belägen sind erreichbar, stehen aber nicht in der Sitemap: Für eine Suche geben sie zu wenig her.
-      const wege = ['/', '/ratgeber', '/belaege', ...[...nach].filter(([, m]) => marken.get(m)!.length >= 5).map(([a]) => '/belaege/' + a)]
+      const wege = ['/', '/ratgeber', '/ueber', '/kontakt', '/belaege', ...[...nach].filter(([, m]) => marken.get(m)!.length >= 5).map(([a]) => '/belaege/' + a)]
       return antwort(test, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${wege.map((w) => `<url><loc>${url}${w}</loc></url>`).join('\n')}\n</urlset>\n`, 'application/xml')
     }
     if (pfad === '/belaege') {

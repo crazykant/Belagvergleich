@@ -18,9 +18,23 @@ function rechne() {
   for (const k of [...GLATT, 'x', 'u']) {
     const w = D.frei.filter((r) => r.n > 0).map((r) => r.w[k]).filter((x) => x != null).sort((a, b) => a - b), lo = w[0], hi = w.at(-1);
     const pos = (x) => 1 + 98 * (hi > lo ? klemm((x - lo) / (hi - lo)) : .5);
-    D.M[k] = { zahl: w.length, lo, hi, mitte: w[(w.length - 1) >> 1], pos, pfad: [...new Set(w.map((x) => Math.round(x * 10) / 10))].map((x) => `M${pos(x).toFixed(1)} 0V7`).join('') };
+    D.M[k] = { zahl: w.length, lo, hi, mitte: w[(w.length - 1) >> 1], pos, werte: w };
   }
   hoerer.forEach((f) => f());
+}
+
+// Alle bewerteten Beläge als Hügel in einem Feld von 100 mal 40: Wo er hoch ist, liegen viele. Jeder Wert ist eine kleine Glocke, der Hügel
+// ist ihre Summe. Bei weniger als 12 Belägen wäre das eine erfundene Form, dann steht dort je Belag ein Strich.
+export const AB_HUEGEL = 12;
+export function huegel(k) {
+  const q = D.M[k];
+  if (q.bild) return q.bild;
+  const x = q.werte.map(q.pos);
+  if (x.length < AB_HUEGEL) return (q.bild = x.map((p) => `M${(p - .5).toFixed(1)} 40V24h1V40Z`).join(''));
+  const n = x.length, mitte = x.reduce((s, a) => s + a, 0) / n, streu = Math.sqrt(x.reduce((s, a) => s + (a - mitte) ** 2, 0) / n), breit = Math.max(3, 1.06 * Math.min(streu, (x[(n * 3) >> 2] - x[n >> 2]) / 1.34 || streu) * n ** -.2);
+  const zahl = new Map(); for (const a of x) { const r = Math.round(a); zahl.set(r, (zahl.get(r) ?? 0) + 1); }
+  const h = Array.from({ length: 51 }, (_, i) => { let s = 0; for (const [a, c] of zahl) s += c * Math.exp(-((2 * i - a) ** 2) / (2 * breit * breit)); return s; }), max = Math.max(...h);
+  return (q.bild = `M0 40${h.map((y, i) => `L${2 * i} ${(40 - y / max * 39).toFixed(1)}`).join('')}L100 40Z`);
 }
 
 export async function hole() {

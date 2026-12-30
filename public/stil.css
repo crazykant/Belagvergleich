@@ -1,7 +1,7 @@
 /* Die Seite ist ein Tisch von oben: Boden, weiße Linie, Tischfläche. Alle Bildlagen rechnen in Einheiten des Fotos (--e = eine Einheit).
    Rot ist immer Vorhand, Schwarz immer Rückhand. Eine Schrift, zwei Linienstärken wie auf dem Tisch. */
 @font-face{font-family:"Libre Franklin";src:url(fonts/libre-franklin.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:light;--tinte:#11181a;--grau:#546064;--haar:#d2d9da;--flaeche:#edf1f1;--rot:#d1001e;--schwarz:#1f2225;--tisch:#154f5e;--olive:#46532a;--holz:#f4d3a6;
+:root{color-scheme:light;--tinte:#11181a;--grau:#546064;--haar:#d2d9da;--flaeche:#edf1f1;--rot:#d1001e;--schwarz:#1f2225;--tisch:#154f5e;--olive:#46532a;--holz:#f4d3a6;--berg:#c3cdcf;
 --e:calc(100vw/1054);--boden:calc(130*var(--e));--band:calc(134*var(--e));--foto:url(bild/tisch-hoch.webp);--fotob:calc(1054*var(--e));--innen:0px;--rand:20px;--links:var(--rand);
 --aus:cubic-bezier(.16,1,.3,1);--ein:cubic-bezier(.7,0,.84,0)}
 @media(min-width:620px){:root{--e:calc(100vw/1900);--boden:calc(85*var(--e));--foto:url(bild/tisch-quer.webp);--fotob:calc(3064*var(--e));--innen:calc(231*var(--e));--rand:28px;--links:calc(var(--innen) + var(--rand))}}
@@ -23,6 +23,8 @@ b{font-weight:720}a{color:inherit;text-decoration-thickness:1.5px;text-underline
 .mut{color:var(--grau)}.gross{font-size:clamp(18px,1.5vw,21px);line-height:1.45;max-width:36em}
 .nurleser{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .schlecht{color:var(--rot);font-weight:650}
+/* Sprung zum Inhalt: zu sehen, sobald die Tastatur dort ankommt */
+.sprung{position:absolute;z-index:20;left:var(--rand);top:0;padding:14px 20px;background:#fff;color:var(--tinte);font-weight:720;transform:translateY(-110%)}.sprung:focus{transform:none;outline:3px solid var(--tisch);outline-offset:-3px}main:focus{outline:none}
 .blatt{padding:clamp(40px,5.5vw,84px) var(--rand) clamp(40px,5.5vw,84px) var(--links)}
 
 /* Kopf: der weiße Randstreifen des Tischs, darüber der Boden. Er überlappt den Tisch um 1px, sonst bleibt bei krummen Pixelmaßen eine Naht. */
@@ -107,14 +109,19 @@ button.zeile,.zeile button{cursor:pointer}button.zeile:hover,.zeile.seitig:not(.
 
 /* Suchfeld, Formulare */
 label{font-weight:620}input,select{font:inherit}
-input[type=text],input[type=search],input[type=email],input[type=password],select{display:block;width:100%;min-height:56px;margin-top:6px;padding:10px 14px;border:2px solid var(--tinte);border-radius:0;background:#fff;color:var(--tinte);font-weight:430;appearance:none;caret-color:var(--rot)}
-input::placeholder{color:#6a767a;opacity:1}input:focus-visible,select:focus-visible{outline-offset:0}input[aria-invalid=true]{border-color:var(--rot)}
+input[type=text],input[type=search],input[type=email],input[type=password],select,textarea{display:block;width:100%;min-height:56px;margin-top:6px;padding:10px 14px;border:2px solid var(--tinte);border-radius:0;background:#fff;color:var(--tinte);font-weight:430;appearance:none;caret-color:var(--rot)}
+textarea{font:inherit;line-height:1.45;resize:vertical}input::placeholder{color:#6a767a;opacity:1}:is(input,select,textarea):focus-visible{outline-offset:0}:is(input,textarea)[aria-invalid=true]{border-color:var(--rot)}
 select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.500l6 6 6-6' fill='none' stroke='%2311181a' stroke-width='2'/%3E%3C/svg%3E") right 15px center/14px no-repeat;cursor:pointer;text-overflow:ellipsis}
 .such{position:relative;max-width:520px}.such ul{position:absolute;z-index:5;left:0;right:0;top:100%;max-height:312px;overflow:auto;background:#fff;border:2px solid var(--tinte);border-top:0;overscroll-behavior:contain}
 .such li{padding:12px 14px;cursor:pointer;line-height:1.3;border-bottom:1px solid var(--haar)}.such li:hover,.such li[aria-selected=true]{background:var(--tinte);color:#fff}.such li small{margin-top:1px}.such li:is(:hover,[aria-selected=true]) small{color:inherit}.such .nix{color:var(--grau);cursor:default;background:none}
 .ck{display:flex;gap:12px;align-items:center;min-height:48px;cursor:pointer;font-weight:560}.ck input{flex:none;width:26px;height:26px;margin:0;accent-color:var(--tinte)}
 .form{display:grid;gap:20px;max-width:480px;margin-top:24px;justify-items:start}.form .such{width:100%}.form small,.such small{display:block;margin-top:6px;font-size:15px;line-height:1.4;font-weight:430;color:var(--grau)}
 .fehler{margin-top:6px;color:var(--rot);font-weight:620}.pw{position:relative}.pw input{padding-right:112px}.pw .text{position:absolute;right:14px;bottom:4px}
+/* Kontakt */
+fieldset{width:100%;min-width:0;margin:0;padding:0;border:0}legend{padding:0;font-weight:620}#kontakt:empty{min-height:100vh}@media(scripting:none){#kontakt:empty{min-height:0}}.weitform{max-width:620px}#um{width:100%}.weitform .such{max-width:none}
+.anlass{margin-top:8px;border-top:3px solid var(--tinte)}.anlass label{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:54px;padding:8px 0;border-bottom:1px solid var(--haar);font-weight:430;cursor:pointer}.anlass label:hover{background:linear-gradient(90deg,transparent,var(--flaeche) 12%)}.anlass label:has(:checked){font-weight:700}
+.anlass input{order:1;flex:none;width:28px;height:28px;margin:1px;border-radius:50%;appearance:none;box-shadow:inset 0 0 0 2px #8f9b9e;cursor:pointer}.anlass input:checked{box-shadow:none;background:var(--tinte)}
+.schrift .form :is(.btn,p,small,li,ul){margin-top:0}.schrift .form :is(.fehler,small){margin-top:6px}.schrift .such ul{padding:0;list-style:none}.schrift .such li{max-width:none}.schrift .form h2{margin-top:0}
 .umsch,.seitenwahl{display:flex;gap:26px}.umsch{margin-top:26px}
 .umsch button,.seitenwahl button{position:relative;min-height:52px;padding:6px 0 14px;border:0;background:none;font:inherit;font-size:clamp(23px,2.1vw,32px);font-weight:800;letter-spacing:-.035em;line-height:1.1;color:var(--grau);cursor:pointer}
 .umsch button::after,.seitenwahl button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:var(--tinte);transform-origin:0 100%}.umsch button:hover::after,.seitenwahl button:hover::after{height:3px}
@@ -140,26 +147,39 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .k[aria-pressed=true]{color:#fff}.k[aria-pressed=true]::before{transform:none;opacity:1;transition:transform .3s var(--aus)}.k[aria-pressed=true]>span{transform:translateX(18px)}.k[aria-pressed=true]:hover b{text-decoration:none}
 .kopfz{display:flex;justify-content:space-between;padding:16px 18px 6px 0;font-size:15px;color:var(--grau)}
 .detail{margin-top:26px}:is(.detail,#weg)>p+p{margin-top:12px}.detail .btn{margin-top:26px}#werte:empty,#weg:empty{display:none}.klein{font-size:15px;color:var(--grau)}.stufe{margin-top:12px}.mittel{font-size:clamp(32px,3.2vw,48px)}
-.vorkauf{margin-top:56px}.vorkauf li{padding:14px 0;border-bottom:1px solid var(--haar)}.vorkauf ul{margin-top:14px;border-top:3px solid var(--tinte)}
+.vorkauf{margin-top:56px}.vorkauf li{padding:14px 0;border-bottom:1px solid var(--haar)}.vorkauf ul{margin-top:14px;border-top:3px solid var(--tinte)}.vorkauf p{margin-top:12px;max-width:36em}.vorkauf .knoepfe{gap:12px;margin-top:20px}#tmeld input{margin-top:10px}@media(max-width:480px){.vorkauf .btn{width:100%}}.geteilt{margin-bottom:22px}.geteilt a{display:inline-block;padding:8px 18px 4px 0;font-weight:620}
 .worte{margin-top:20px}.zuwenig{margin-top:26px}.zuwenig .btn{margin-top:20px}
 
-/* Zahlen: Name, Werte, Streifen mit allen bewerteten Belägen. Ist die Spalte schmal, steht der Name über den Werten, sonst daneben.
-   Es zählt die Breite der Spalte, nicht die des Bildschirms. */
+/* Zahlen: Name mit Erklärung, daneben die Werte. Ist die Spalte schmal, steht der Name über den Werten. Es zählt die Breite der Spalte, nicht die des Bildschirms. */
 .tab,.worte,#duell{--s:68px;container-type:inline-size}.tab{margin-top:22px}.worte{--zs:repeat(2,minmax(80px,auto))}
 .tk,.m{display:grid;grid-template-columns:repeat(var(--sp,2),minmax(0,1fr));gap:0 10px}
-.tk{position:sticky;z-index:2;top:0;align-items:end;padding:10px 0 8px;border-bottom:3px solid var(--tinte);background:#fff;font-size:14px;font-weight:620;line-height:1.2;letter-spacing:-.01em}.tk span{hyphens:auto}.tk .mk{display:block;margin:0 0 5px}.tk>:first-child:empty{display:none}
+.tk{position:sticky;z-index:2;top:0;align-items:end;padding:10px 0 8px;border-bottom:3px solid var(--tinte);background:#fff;font-size:14px;font-weight:620;line-height:1.2;letter-spacing:-.01em}.tk .mk{display:block;margin:0 0 5px}.tk>:first-child:empty{display:none}
 .m{padding:3px 0 15px;border-bottom:1px solid var(--haar)}
 .mn{min-height:44px;padding:0;border:0;background:none;font:inherit;font-weight:620;text-align:left;color:inherit;cursor:pointer;white-space:nowrap}.m .mn{grid-column:1/-1}.mn:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
 .mn i{display:inline-block;margin-left:7px;font-style:normal;font-weight:560;font-size:13px;color:var(--grau)}.mn[aria-expanded=true] i{color:var(--tinte)}
-.z{margin-top:-4px;font-size:21px;line-height:1.3;font-weight:760;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.z small{font-size:14px;font-weight:430;letter-spacing:0;color:var(--grau)}.z .klein{font-size:15px;font-weight:560;letter-spacing:0}.worte .z{font-size:17px}
-.feld{position:relative;grid-column:1/-1;height:calc(var(--n)*15px);margin:7px 0 0}.feld svg{position:absolute;inset:0;width:100%;height:100%}.feld path{fill:none;stroke:#aeb9bb;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.zone{position:absolute;top:0;bottom:0;background:var(--holz)}.pin{position:absolute;width:7px;height:15px;margin-left:-3.500px;background:var(--rot)}
-.mk{display:inline-block;width:11px;height:11px;background:var(--rot)}.pin.r,.mk.r,.pin.b,.mk.b{background:var(--schwarz)}.pin.j,.mk.j{background:#fff;box-shadow:inset 0 0 0 2.500px var(--tinte)}.pin.c,.mk.c{background:var(--tisch)}.mk.w{background:var(--holz)}
+.z{margin-top:-4px;font-size:21px;line-height:1.3;font-weight:760;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.z .klein{font-size:15px;font-weight:560;letter-spacing:0}.worte .z{font-size:17px}
+.mk{display:inline-block;width:11px;height:11px;background:var(--rot)}.mk.r,.mk.b{background:var(--schwarz)}.mk.j{background:#fff;box-shadow:inset 0 0 0 2.500px var(--tinte)}.mk.c{background:var(--tisch)}.mk.w{background:var(--holz)}.mk.alle{background:var(--berg)}
 .erkl{grid-column:1/-1;margin:8px 0 6px;max-width:44em;font-size:16px;line-height:1.5}
+.schild{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14.500px;line-height:1.35}.schild .mk{margin-right:7px}
 @container(min-width:440px){
  .tk,.m{grid-template-columns:minmax(0,1fr) var(--zs);gap:0 14px;align-items:baseline}.m{padding:9px 0 13px}.m .mn{grid-column:auto}
- .tk{position:static;padding-top:0;align-items:end;font-size:13.5px;font-weight:430}.tk>:first-child:empty{display:block}.tk span,.m .z{text-align:right}.tk .mk{margin-left:auto}.m .z{margin:0;font-size:20px}.worte .m .z{font-size:17px}.feld{margin:2px 0 3px}
+ .tk{position:static;padding-top:0;align-items:end;font-size:13.500px;font-weight:430}.tk>:first-child:empty{display:block}.tk span,.m .z{text-align:right}.tk .mk{margin-left:auto}.m .z{margin:0;font-size:20px}.worte .m .z{font-size:17px}
 }
+/* Ergebnis: alle bewerteten Beläge als Hügel, darin die Nadeln, am Fuß der Wunsch */
+.tab .schild{padding-bottom:11px;border-bottom:3px solid var(--tinte)}
+.m.bm{grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:5px 0 13px}.bm .mn{grid-column:1}.m.bm .z{margin:0;font-size:23px;text-align:right}.berg,.bm .lage{grid-column:1/-1}
+.berg{position:relative;height:60px}.berg svg{position:absolute;left:0;bottom:0;width:100%;height:48px}.berg path{fill:var(--berg)}
+.berg .zone{position:absolute;bottom:0;height:8px;background:var(--holz)}.pin{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.500px;background:var(--rot)}.pin:not(.j){z-index:1}.pin.r{background:var(--schwarz)}.pin.j{width:9px;margin-left:-4.500px;background:#fff;box-shadow:inset 0 0 0 2px var(--tinte)}
+.lage,.dazu2{font-size:14.500px;line-height:1.35;letter-spacing:-.005em;color:var(--grau)}.bm .lage{grid-row:3;grid-column:1;padding-top:7px}.dazu2{display:flex;gap:16px;justify-content:flex-end;grid-row:3;grid-column:2;padding-top:7px;white-space:nowrap;font-variant-numeric:tabular-nums}.dazu2 .mk{margin-right:6px}
+@container(min-width:560px){
+ .m.bm{grid-template-columns:minmax(0,218px) minmax(0,1fr) 54px;gap:0 20px;padding:10px 0 12px}.bm .mn{grid-row:1;align-self:end;min-height:36px;padding-top:12px}.bm .lage{grid-row:2;padding:0;align-self:start}.berg{grid-column:2;grid-row:1/3}.m.bm .z{grid-column:3;grid-row:1/3;align-self:end}.dazu2{grid-row:3;padding-top:6px}
+}
+/* Vergleich: je Belag ein Balken vom niedrigsten bis zum höchsten Wert, der helle Block ist der Wunsch */
+.m.sm{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:4px 0 17px}.sm .mn{grid-column:1}.soll{font-size:15px;color:var(--grau);font-variant-numeric:tabular-nums}
+.bahnen{position:relative;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:4px 10px;align-items:center}.bahnen b{font-size:19px;font-weight:780;letter-spacing:-.02em;line-height:1.1;text-align:right;font-variant-numeric:tabular-nums}
+.bahn{height:15px;background:var(--flaeche)}.bahn i{display:block;height:100%;background:var(--rot);transform-origin:0 50%}.bahn .b{background:var(--schwarz)}.bahn .c{background:var(--tisch)}
+.marken{position:absolute;left:0;right:52px;top:-4px;bottom:-4px}.marken i{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;background:var(--holz);box-shadow:inset 0 0 0 1.500px var(--tinte)}
+.wer2{display:inline-flex;gap:14px}.wer2 button{min-height:44px;padding:0;border:0;background:none;font:inherit;color:var(--grau);cursor:pointer}.wer2 [aria-pressed=true]{color:var(--tinte);font-weight:720;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.25em}
 
 /* Rechenweg unter dem Vorschlag */
 .rechnung{margin-top:24px;border:solid var(--tinte);border-width:3px 0 1px}.rechnung summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;font-size:18px;font-weight:720;letter-spacing:-.015em;line-height:1.25;cursor:pointer;list-style:none}.rechnung summary::-webkit-details-marker{display:none}.rechnung summary:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
@@ -176,7 +196,7 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 /* Vergleich und Liste */
 #duell{margin-top:32px}#duell>p{max-width:36em}#duell>.btn{margin-top:22px}
 /* Jeder Belag hat eine Spalte, seine Werte stehen genau darunter. Beim Scrollen bleiben die Namen oben stehen. */
-.dg{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:0 3px}.dg>p,.dg>.m{grid-column:1/-1}.dg>p{margin:14px 0 8px}.dg>.m{gap:0 3px}.dg>.m .z{padding-left:0}
+.dg{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:0 3px}.dg>.m,.dg>.lesart{grid-column:1/-1}.lesart{align-items:center;margin:14px 0 8px;color:var(--grau)}.dg>.m{gap:0 3px}.dg>.m .z{padding-left:0}
 .slot{position:sticky;z-index:3;top:-46px;display:flex;flex-direction:column;justify-content:flex-end;min-height:108px;padding:14px 6px 11px 12px;color:#fff;background:url(bild/belag-rot.webp) 50% 40%/150% auto;box-shadow:0 0 0 3px #fff;font-size:14px;line-height:1.25}.slot.b{background-image:url(bild/belag-schwarz.webp)}.slot.c{background:var(--tisch)}
 .slot b{display:block;margin-top:1px;font-size:clamp(15.500px,4.4vw,17px);font-weight:830;letter-spacing:-.035em;line-height:1.05;overflow-wrap:break-word;hyphens:auto}
 #duell[style*="--sp: 2"] .slot b,#duell[style*="--sp:2"] .slot b,#duell[style*="--sp: 1"] .slot b{font-size:clamp(20px,6vw,30px);letter-spacing:-.04em}
@@ -188,7 +208,8 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 @container(min-width:440px){.dg>.m{gap:0 14px}.slot{padding:16px 34px 14px 16px;top:-50px;min-height:124px}#duell .slot b{font-size:clamp(20px,2.6vw,30px)}}
 @container(min-width:900px){
  .dg{grid-template-columns:repeat(3,minmax(0,1fr))}#duell .slot,#duell .slot.leer{position:relative;top:0;grid-column:auto;min-height:190px;margin:0;padding:22px 46px 20px 22px;font-size:15px}#duell .slot b{font-size:clamp(24px,2.4vw,36px);line-height:1.02}.slot.leer{align-items:center}.slot::after{right:18px;top:24px;width:14px;height:8px}
- .dg>.m{grid-template-columns:minmax(170px,1.1fr) minmax(0,3fr) var(--zs);align-items:center;padding:6px 0}.dg .feld{grid-column:2;grid-row:1;margin:0}.dg .m.ohne .mn{grid-column:1/3}.dg>.m .z:not(:has(.klein)){font-size:23px}
+ .dg>.m{grid-template-columns:minmax(0,1fr) var(--zs);align-items:center;padding:6px 0}.dg>.m .z:not(:has(.klein)){font-size:23px}
+ .dg>.m.sm{grid-template-columns:minmax(190px,1fr) minmax(0,4fr);gap:0 28px;padding:11px 0 13px}.sm .soll{grid-row:2;align-self:start}.sm .mn{align-self:end;min-height:34px}.sm .bahnen{grid-column:2;grid-row:1/3}.dg>.m.sm>.erkl{grid-column:1/-1}
 }
 @media(min-width:1000px){#duell{--s:96px}}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;margin-top:28px}.filter label:first-child,.filter label:last-child{grid-column:1/-1}.filter label{font-size:15px;min-width:0}
@@ -215,6 +236,7 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .meine{margin-top:12px;border-top:3px solid var(--tinte)}.meine li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 20px;padding:14px 0;border-bottom:1px solid var(--haar)}.meine li div{flex:1 1 220px}.meine b{display:block;font-size:20px;font-weight:760;letter-spacing:-.025em}.meine span{font-size:15px;color:var(--grau)}.meine .btn{min-height:48px;padding:8px 18px;font-size:16px}
 .hin{margin-top:40px;padding-top:12px;border-top:1px solid var(--haar)}.hin a{display:inline-block;padding:8px 0;font-weight:620}.wer{margin-bottom:18px}.wer b{display:block;font-size:clamp(24px,2vw,30px);font-weight:800;letter-spacing:-.03em;line-height:1.2}
 #bewertung .rechnung{margin-top:0;border-top-width:1px;border-bottom:0;border-color:var(--haar)}#bewertung .rechnung:last-child{border-bottom:1px solid var(--haar)}#bewertung h3+.rechnung{margin-top:12px;border-top:3px solid var(--tinte)}#bewertung .rechnung>.btn{margin:0 0 24px}#bewertung .rechnung .form{margin:4px 0 26px}
+.betreff{margin-top:18px!important;padding-bottom:12px;border-bottom:3px solid var(--tinte)}.brief{border:1px solid var(--haar);border-top:0}
 .falle{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .rb p+p{margin-top:8px}.wert{padding:20px 0 18px;border-bottom:1px solid var(--haar)}.wert b{font-size:clamp(20px,1.6vw,23px);font-weight:780;letter-spacing:-.025em}.rb+div{margin-top:22px;border-top:3px solid var(--tinte)}
 .elf{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:14px}.elf label{position:relative;display:grid;place-items:center;min-height:48px;background:var(--flaeche);font-size:18px;font-weight:620;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .1s,color .1s,transform .1s var(--aus)}.elf label:hover{background:var(--haar)}.elf input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -227,8 +249,15 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .spalten{display:grid;gap:48px 6vw;margin-top:clamp(56px,6vw,90px)}@media(min-width:1000px){.spalten{grid-template-columns:1fr 1fr}}.spalten h3{padding-top:14px;border-top:3px solid var(--tinte)}.spalten p{margin-top:12px;max-width:40em}.formel{padding:12px 14px;background:var(--flaeche);font-weight:620}
 .gz{display:grid;grid-template-columns:minmax(0,1fr) 62px 74px;gap:0 12px;padding:8px 0;border-bottom:1px solid var(--haar)}.gz.vier{grid-template-columns:minmax(0,1fr) 54px 66px 58px;gap:0 8px}.gz>:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}.gk{margin-top:14px;border-bottom:3px solid var(--tinte);font-size:14px;color:var(--grau)}
 
+/* Übersicht für den Betreiber */
+#betrieb{margin-top:18px}#omeld{margin-top:14px;font-weight:620}#omeld:empty{display:none}.tun{margin:22px 0 0;max-width:46em}.tun li+li{margin-top:9px;padding-top:9px;border-top:1px solid rgb(17 24 26/.22)}
+.zahlen{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px 3vw;margin-top:34px}.zahlen>div{padding-top:10px;border-top:3px solid var(--tinte)}.zahlen dt{font-weight:620;font-size:16px}.zahlen dd{margin:0;font-size:clamp(34px,3.4vw,52px);font-weight:820;letter-spacing:-.04em;line-height:1.15;font-variant-numeric:tabular-nums}.zahlen small{display:block;font-size:14.500px;font-weight:430;letter-spacing:0;line-height:1.35;color:var(--grau)}
+#betrieb .spalten{margin-top:clamp(44px,5vw,72px)}#betrieb .spalten .knoepfe{margin-top:16px}#betrieb .meine{margin-top:14px;border-top:1px solid var(--haar)}#betrieb .meine .knoepfe{margin-top:0}@media(min-width:1000px){.breit{grid-column:1/-1}.breit .rw{columns:2;column-gap:6vw;border-top:0}.breit .ra{break-inside:avoid;border-top:1px solid var(--haar);border-bottom:0}.breit>p{max-width:46em}}#betrieb .spalten .meine p{margin-top:8px;white-space:pre-line;overflow-wrap:anywhere}#betrieb .rw{margin-top:14px}#betrieb .rw .z{font-size:17px}#betrieb .ra>:first-child{padding:8px 0;line-height:1.3}#betrieb .bal{background-image:linear-gradient(var(--tisch),var(--tisch))}
+.post .weg{color:var(--grau)}#betrieb .post li>div:first-child{flex:1 1 100%}.meine .schlecht{color:var(--rot)}.post .knoepfe,#betrieb .meine .knoepfe{gap:6px 18px}#betrieb .meine .form{flex:1 1 100%;margin:6px 0 10px}#betrieb .meine .form .btn{min-height:56px}
+.tage{display:flex;align-items:stretch;gap:2px;height:132px;margin-top:18px;border-bottom:3px solid var(--tinte)}.tage i{flex:1;background:linear-gradient(var(--tisch),var(--tisch)) 0 100%/100% var(--h) no-repeat}.tage i:hover{background-color:var(--flaeche)}#betrieb .tagw{display:flex;justify-content:space-between;max-width:none;margin-top:6px;font-size:14.500px;color:var(--grau)}.tagw b{color:var(--tinte)}
+
 /* Fuß: das andere Ende des Tischs */
-footer{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 40px;padding-top:26px!important;padding-bottom:calc(var(--boden) + 34px)!important;font-size:15px;color:var(--grau)}footer p{max-width:44em}footer a{display:inline-block;padding:10px 0;margin-right:22px;color:var(--tinte);font-weight:620}
+footer{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 40px;padding-top:26px!important;padding-bottom:calc(var(--boden) + 34px)!important;font-size:15px;color:var(--grau)}footer p{max-width:46em}footer p:first-child:not(:only-child){padding-top:10px}footer a{display:inline-block;padding:10px 0;margin-right:22px;color:var(--tinte);font-weight:620}
 footer::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--boden);background:var(--foto) 0 0/var(--fotob) auto;transform:scaleY(-1);border-bottom:2px solid #1c2420}
 
 /* 404: Der Ball ist über die Linie gegangen und liegt auf dem Boden. 268 Einheiten sind im Foto des Tischs 40 mm. */
@@ -283,3 +312,18 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .15s var(--ein),transform .
 .flug{position:absolute;z-index:6;inset:0;overflow:clip;pointer-events:none}.flug>*{position:absolute;left:calc(var(--g)/-2);top:calc(var(--g)/-2);width:var(--g);height:var(--g)}.flug i{border-radius:50%;background:radial-gradient(closest-side,rgb(3 14 17/.62) 38%,rgb(3 14 17/.26) 70%,transparent)}
 @media(prefers-reduced-motion:reduce){*,::before,::after,::backdrop{transition:none!important;animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @media(forced-colors:active){.punkt[aria-pressed=true] i::after{forced-color-adjust:none;background:Highlight}.k[aria-pressed=true],.skala button[aria-pressed=true],.elf label:has(:checked){outline:3px solid Highlight}}
+
+/* Ausdruck: Vom Ergebnis kommt nur ein Blatt mit allem, was man am Tisch oder im Laden braucht. Browser drucken Flächen meist nicht, deshalb trägt hier alles Text und Linien. */
+#blatt{display:none}
+@media print{
+ @page{size:A4;margin:11mm 14mm}
+ body{font-size:11pt}.kante nav,.ich,.sprung,footer::after,#zumd,.filter,.bk{display:none}.bahn,.bahn i,.marken i,.mk,.berg *,.slot,.hz,.bal{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .druck>:not(#blatt){display:none!important}.druck::after{display:none}.druck #blatt{display:block;font-size:9.200pt;line-height:1.36;color:#000}
+ #blatt :is(h2,h3){letter-spacing:-.02em;line-height:1.15}#blatt h3{margin:4mm 0 1mm;font-size:11pt}#blatt :is(p,li){text-wrap:wrap}
+ .bk1{display:grid;grid-template-columns:minmax(0,1fr) 56mm 19mm;gap:0 4mm;align-items:end;padding-bottom:3mm;border-bottom:.8mm solid #000}.bk1 b{display:block;margin-bottom:1.500mm;font-size:23pt;font-weight:850;letter-spacing:-.045em;line-height:1}.bk1 p+p{text-align:right;font-size:7.500pt;line-height:1.3}.bk1 svg{width:19mm;height:19mm}
+ .bseiten{display:grid;grid-template-columns:1fr 1fr;gap:0 9mm;margin-top:4mm}.bseiten h2{padding-bottom:1mm;font-size:15pt;font-weight:800;border-bottom:1mm solid var(--rot)}.bseiten h2.r{border-color:#000}
+ .bseiten li{padding:1.700mm 0;border-bottom:.2mm solid #999}.bseiten li div{position:relative;padding-right:12mm}.bseiten li b{font-size:11pt}.bseiten p b{font-size:inherit!important}.bseiten em{position:absolute;right:0;top:-.6mm;font-style:normal;font-weight:800;font-size:14pt;letter-spacing:-.03em}.bseiten p{margin-top:.4mm}.bjetzt{margin-top:1.700mm!important}
+ #blatt table{margin-top:4mm;font-size:8.800pt}#blatt :is(th,td){padding:.7mm 1.200mm;border-bottom:.2mm solid #999;font-weight:430}#blatt th{font-size:8.800pt}#blatt :is(th,td):first-child{padding-left:0}#blatt thead tr:first-child th{border:0;font-weight:760;text-align:center}#blatt thead tr:last-child th{border-bottom:.5mm solid #000}#blatt .ab{border-left:.2mm solid #999;font-weight:720}
+ #blatt dl{columns:2;column-gap:9mm;font-size:8pt;line-height:1.32}#blatt dl div{break-inside:avoid;padding:.55mm 0}#blatt :is(dt,dd){display:inline}#blatt dt{color:#444}#blatt dd{margin:0;font-weight:680}
+ .bnote{margin-top:2mm!important}
+}

@@ -1,25 +1,17 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { packe } from '../startwerte.mjs';
-import { umgebung } from './ersatz.mjs';
+import { browser, neuesKonto, umgebung } from './ersatz.mjs';
 
-for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreiber']]) describe(`Schnittstellen (${treiber}, ${kontext})`, () => {
+for (const treiber of ['server', 'serverless']) describe(`Schnittstellen (${treiber})`, () => {
   let u, belag, noppe;
-  const O = 'http://localhost', kekse = {};
-  const ruf = async (weg, { als, methode = 'GET', d, origin = O } = {}) => {
-    const h = { ...(als && kekse[als] && { cookie: 'nf_jwt=' + kekse[als] }), ...(origin && methode !== 'GET' && { origin }) };
-    const a = await u.rufe('api', new Request(O + '/api/' + weg, { method: methode, headers: h, body: d === undefined ? undefined : typeof d === 'string' ? d : JSON.stringify(d) }));
-    return { s: a.status, h: a.headers, d: await a.json() };
-  };
-  const neu = async (mail, name, bestaetigt = true) => {
-    const D = u.dienst, p = (w, b) => D.antwort(new Request('http://x/', { method: 'POST', body: JSON.stringify(b) }), w).then((r) => r.json());
-    await p('/signup', { email: mail, password: 'geheimgeheim', data: { benutzername: name } });
-    if (bestaetigt) kekse[name] = (await p('/verify', { type: 'signup', token: D.mails.at(-1).token })).access_token;
-    return D.finde(mail);
-  };
+  const O = 'http://localhost', wer = {};
+  const ruf = (weg, { als, origin = O, ...mehr } = {}) => (als ? wer[als] : browser(u)).ruf(weg, { ...mehr, von: origin });
+  const neu = async (mail, name) => { wer[name] = await neuesKonto(u, mail, name); };
+  const kennung = async (name) => (await u.db.query('select id from nutzer where name = $1', [name])).rows[0]?.id;
   const W = { t: 8, s: 9, k: 7 };
 
-  before(async () => { u = await umgebung({ treiber, kontext }); });
+  before(async () => { u = await umgebung({ treiber }); });
   after(async () => { await u.ende(); });
 
   it('liefert das ganze Register', async () => {
@@ -37,14 +29,9 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   });
   it('lässt niemanden ohne Anmeldung bewerten', async () => {
     assert.equal((await ruf('bewertung', { methode: 'POST', d: { belag, werte: W } })).s, 401); assert.equal((await ruf('ich')).s, 401);
-    kekse.falsch = 'a.b.c'; assert.equal((await ruf('ich', { als: 'falsch' })).s, 401);
+    wer.falsch = browser(u); for (const k of ['a.b.c', 'x'.repeat(43)]) { wer.falsch.keks = '__Host-sitzung=' + k; assert.equal((await ruf('ich', { als: 'falsch' })).s, 401); }
   });
-  it('gibt vor der Bestätigung keinen Schlüssel aus', async () => {
-    await neu('ohne@example.com', 'Ohne', false);
-    const r = await u.dienst.antwort(new Request('http://x/', { method: 'POST', body: 'grant_type=password&username=ohne%40example.com&password=geheimgeheim' }), '/token');
-    assert.equal(r.status, 400); assert.equal((await r.json()).error_description, 'Email not confirmed');
-  });
-  it('legt das Konto beim ersten Aufruf nach der Bestätigung an', async () => {
+  it('kennt nach der Anmeldung das Konto', async () => {
     await neu('anna@example.com', 'Anna');
     const r = await ruf('ich', { als: 'Anna' }); assert.equal(r.s, 200); assert.match(r.d.seit, /^\d{4}-\d\d-\d\d$/); delete r.d.seit; assert.deepEqual(r.d, { name: 'Anna', mail: 'anna@example.com', meine: [], tests: [] }); assert.equal(r.h.get('Cache-Control'), 'no-store');
   });
@@ -52,13 +39,6 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
     const f = async (name) => (await ruf('name', { methode: 'POST', d: { name } })).d;
     assert.deepEqual(await f('anna'), { gueltig: true, frei: false }); assert.deepEqual(await f('Jörg_1'), { gueltig: true, frei: true });
     for (const n of ['a b', 'ab', '.punkt', 'x'.repeat(21), '<b>x</b>', 5, null]) assert.deepEqual(await f(n), { gueltig: false, frei: false });
-  });
-  it('fragt bei doppeltem Namen nach einem neuen', async () => {
-    await neu('zwei@example.com', 'ANNA');
-    assert.deepEqual((await ruf('ich', { als: 'ANNA' })).d, { name: null, mail: 'zwei@example.com', wunsch: 'ANNA', meine: [], tests: [] });
-    assert.equal((await ruf('bewertung', { als: 'ANNA', methode: 'POST', d: { belag, werte: W } })).s, 409);
-    assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'anna' } })).s, 409); assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'x' } })).s, 400);
-    assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'Zweiter' } })).d.name, 'Zweiter');
   });
   it('speichert eine Bewertung und leert den Zwischenspeicher', async () => {
     const r = await ruf('bewertung', { als: 'Anna', methode: 'POST', d: { belag, werte: { ...W, h: 4 } } });
@@ -69,7 +49,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   it('zählt je Konto nur einmal, auch beim zweiten Absenden', async () => {
     const r = await ruf('bewertung', { als: 'Anna', methode: 'POST', d: { belag, werte: { t: 6, s: 9, k: 8 } } });
     assert.equal(r.d.neu, false); assert.deepEqual(r.d.werte, { id: belag, n: 1, t: [6, 1], s: [9, 1], k: [8, 1] });
-    const z = await ruf('bewertung', { als: 'ANNA', methode: 'POST', d: { belag, werte: { t: 9, s: 8, k: 8 } } });
+    await neu('zwei@example.com', 'Zweiter'); const z = await ruf('bewertung', { als: 'Zweiter', methode: 'POST', d: { belag, werte: { t: 9, s: 8, k: 8 } } });
     assert.deepEqual(z.d.werte, { id: belag, n: 2, t: [7.5, 2], s: [8.5, 2], k: [8, 2] });
   });
   it('weist falsche Werte ab', async () => {
@@ -110,29 +90,25 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
     const r = await ruf(`rueckmeldung?belag=${belag}&seite=r`, { als: 'Anna', methode: 'DELETE' }); assert.equal(r.d.tests.length, 1); assert.equal(r.d.gewichte.zahl, 1);
   });
   it('begrenzt neue Bewertungen pro Tag, Ändern geht weiter', async () => {
-    const id = u.dienst.finde('zwei@example.com').id;
+    const id = await kennung('Zweiter');
     await u.db.exec(`insert into bewertungen (nutzer, belag, tempo) select '${id}', id, 5 from belaege where id <> ${belag} order by id limit 39`);
-    assert.equal((await ruf('bewertung', { als: 'ANNA', methode: 'POST', d: { belag: 1500, werte: { t: 5, k: 5, s: 5, x: 5 } } })).s, 429);
-    assert.equal((await ruf('bewertung', { als: 'ANNA', methode: 'POST', d: { belag, werte: W } })).s, 200);
+    assert.equal((await ruf('bewertung', { als: 'Zweiter', methode: 'POST', d: { belag: 1500, werte: { t: 5, k: 5, s: 5, x: 5 } } })).s, 429);
+    assert.equal((await ruf('bewertung', { als: 'Zweiter', methode: 'POST', d: { belag, werte: W } })).s, 200);
   });
-  it('löscht das Konto samt Bewertungen', async () => {
-    const id = u.dienst.finde('zwei@example.com').id, r = await ruf('ich', { als: 'ANNA', methode: 'DELETE' });
-    if (kontext === 'cookie') return assert.equal(r.s, 502); // ohne Betreiberschlüssel geht nur der erste Schritt
-    assert.deepEqual(r.d, { geloescht: true }); assert.equal(u.dienst.finde('zwei@example.com'), undefined);
-    assert.equal((await u.db.query('select count(*)::int as n from bewertungen where nutzer = $1', [id])).rows[0].n, 0); assert.deepEqual((await ruf('name', { methode: 'POST', d: { name: 'Zweiter' } })).d, { gueltig: true, frei: true });
-  });
-  it('räumt auf, wenn ein Konto im Dashboard gelöscht wird', async () => {
-    const id = u.dienst.finde('anna@example.com').id; await u.ereignis('identity', 'userDeleted', { user: { id } });
-    for (const t of ['nutzer where id', 'rueckmeldungen where nutzer', 'bewertungen where nutzer']) assert.equal((await u.db.query(`select count(*)::int as n from ${t} = $1`, [id])).rows[0].n, 0);
+  it('löscht das Konto samt Bewertungen und Anmeldungen', async () => {
+    const id = await kennung('Zweiter'), r = await ruf('ich', { als: 'Zweiter', methode: 'DELETE' }); assert.deepEqual(r.d, { geloescht: true }); assert.match(r.h.get('set-cookie'), /Max-Age=0/);
+    for (const t of ['nutzer where id', 'bewertungen where nutzer', 'rueckmeldungen where nutzer', 'sitzungen where nutzer', 'links where nutzer']) assert.equal((await u.db.query(`select count(*)::int as n from ${t} = $1`, [id])).rows[0].n, 0, t);
+    assert.deepEqual((await ruf('name', { methode: 'POST', d: { name: 'Zweiter' } })).d, { gueltig: true, frei: true });
   });
   it('zeigt Startwerte nur, solange die Seite verschlossen ist', async () => {
     const einer = { marke: 'Donic', name: 'BlueGrip S2', nr: '1-234', n: 15, werte: { t: 8.9, s: 9.2, k: 8.4, h: 6, o: 4.5 } };
-    const frisch = async (seite) => { const x = await umgebung({ treiber, kontext }); x.extern.set(O, seite); const a = await x.rufe('api', new Request(O + '/api/basis')); const d = await a.json(); await x.ende(); return [a, d.liste]; };
+    const frisch = async (seite) => { const x = await umgebung({ treiber }); x.extern.set(O, seite); const a = await x.rufe('api', new Request(O + '/api/basis')); const d = await a.json(); await x.ende(); return [a, d.liste]; };
     delete process.env.STARTWERTE; assert.deepEqual((await ruf('basis')).d, { liste: [] });
     process.env.STARTWERTE = packe([einer, { ...einer, name: 'Alt', zugelassen: false }]);
     try {
       u.zustand.besitzer = true; const r = await ruf('basis'); u.zustand.besitzer = false;
       assert.equal(r.h.get('cache-control'), 'no-store'); assert.equal(r.h.get('netlify-cdn-cache-control'), null);
+      process.env.OEFFENTLICH = 'ja'; u.zustand.besitzer = true; assert.deepEqual((await ruf('basis')).d, { liste: [] }); u.zustand.besitzer = false; delete process.env.OEFFENTLICH; // öffentlich heißt öffentlich, auch wenn sich jemand bei Netlify angemeldet hat
       assert.deepEqual(r.d.liste[0], { ...einer, art: 'innen', zugelassen: true }); assert.equal(r.d.liste[1].zugelassen, false);
       assert.equal((await frisch(() => new Response(null, { status: 302, headers: { location: 'https://app.netlify.com/edge-access?x=1' } })))[1].length, 2);
       assert.equal((await frisch(() => new Response('', { status: 401 })))[1].length, 2);

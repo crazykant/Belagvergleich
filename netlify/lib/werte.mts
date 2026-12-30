@@ -3,6 +3,7 @@ import { inflateRawSync } from 'node:zlib'
 import { METRIKEN } from '../../public/metriken.js'
 import { vorbereiten } from '../../public/motor.js'
 import { verteile } from '../../public/werte.js'
+import { umwelt } from './anfrage.mts'
 import { sql } from './db.mts'
 
 type Zeile = Record<string, any>
@@ -32,7 +33,7 @@ export const werte = async (belag: number | null = null) =>
 
 // Startwerte stehen gepackt in der Umgebungsvariable STARTWERTE, nie im Code.
 export function startwerte() {
-  const gepackt = Netlify.env.get('STARTWERTE')
+  const gepackt = umwelt('STARTWERTE')
   if (!gepackt) return []
   const zeilen: [string, string, string, number, number, (number | null)[]][] = JSON.parse(inflateRawSync(Buffer.from(gepackt, 'base64')).toString())
   const k = ['t', 's', 'k', 'h', 'o', 'g', 'b', 'w', 'd']

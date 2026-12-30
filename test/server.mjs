@@ -1,11 +1,10 @@
 // Lokaler Testserver: node test/server.mjs [Port] [beispiel] [fertig] [oeffentlich] [startwerte=datei.json]
 // Änderungen in public sind nach dem Neuladen zu sehen. Mit "fertig" zeigt er stattdessen den Ordner dist, so wie Netlify ihn ausliefert.
-// Mit "oeffentlich" prüft er neue Konten wie auf der öffentlichen Seite, sonst wie auf der verschlossenen gar nicht.
+// Mit "oeffentlich" verhält er sich wie die öffentliche Seite: Mails gehen hinaus, zu sehen unter /__mails. Sonst zeigt die Seite sie selbst an.
 // Mit "beispiel" füllt er die Datenbank mit frei erfundenen Bewertungen, damit man Ergebnis und Vergleich sieht.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { build } from 'esbuild';
 import { packe } from '../startwerte.mjs';
 import { umgebung } from './ersatz.mjs';
 
@@ -13,7 +12,7 @@ const port = +(process.argv[2] ?? 8787), beispiel = process.argv.includes('beisp
 const datei = process.argv.find((x) => x.startsWith('startwerte='))?.slice(11);
 if (datei) process.env.STARTWERTE = packe(JSON.parse(await readFile(datei, 'utf8')));
 const ordner = process.argv.includes('fertig') ? ['dist', 'public'] : ['public', 'dist'];
-const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei, pruefen: process.argv.includes('oeffentlich') });
+const wurzel = new URL('..', import.meta.url).pathname, offen = process.argv.includes('oeffentlich'), u = await umgebung({ besitzer: !offen, post: offen });
 u.basis.wert = `http://localhost:${port}`;
 if (beispiel) {
   await u.db.exec(`select setseed(0.42);
@@ -31,12 +30,9 @@ createServer(async (q, a) => {
     const url = new URL(q.url, u.basis.wert), koerper = ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(await q.toArray());
     const req = new Request(url, { method: q.method, headers: q.headers, body: koerper });
     let r;
-    if (url.pathname === '/__mails') r = Response.json(u.dienst.mails);
-    else if (url.pathname === '/__dienst') { u.dienst.an = url.searchParams.get('an') !== '0'; r = new Response('ok'); }
-    else if (url.pathname.startsWith('/.netlify/identity')) r = await u.dienst.antwort(req, url.pathname.slice(18));
+    if (url.pathname === '/__mails') r = Response.json(u.mails.map(({ roh, ...m }) => m));
     else if (/^\/(belaege(\/|$)|sitemap\.xml$)/.test(url.pathname)) r = await u.rufe('seiten', req);
     else if (url.pathname.startsWith('/api/')) r = await u.rufe(url.pathname === '/api/karte' ? 'karte' : 'api', req);
-    else if (url.pathname === '/identity.js') r = new Response((await build({ entryPoints: ['@netlify/identity'], absWorkingDir: wurzel, bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false })).outputFiles[0].contents, { headers: { 'Content-Type': TYP['.js'] } }); // im fertigen Bau steckt sie im Teil „konto“
     else {
       const p = normalize(url.pathname === '/' ? '/index.html' : url.pathname);
       const lies = (n, status = 200) => readFile(join(wurzel, ordner[0], n)).catch(() => readFile(join(wurzel, ordner[1], n))).then((d) => new Response(d, { status, headers: { 'Content-Type': TYP[extname(n)] ?? 'application/octet-stream', 'Content-Security-Policy': csp } }));

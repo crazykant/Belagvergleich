@@ -8,6 +8,9 @@ export function nameMangel(name) {
   return GESPERRT.test(name) ? 'Diesen Benutzernamen kann niemand nehmen. Wähle bitte einen anderen.' : '';
 }
 
+// Gibt die Adresse ohne Leerzeichen am Rand zurück oder nichts, wenn sie keine sein kann. Ob es das Postfach gibt, zeigt erst die Mail.
+export const alsMail = (x) => { const m = typeof x === 'string' ? x.trim() : ''; return m.length <= 254 && /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+\.[^\s@<>"(),;:\\[\].]{2,}$/.test(m) ? m : ''; };
+
 export const PW_MIN = 10;
 const LEICHT = /^(0?1234567890?|9876543210?|abcdefghij|qwert[zy]uiop|a?sdfghjkl|pass?wort|password|tischtennis|pingpong|belagfinder|iloveyou|ichliebedich|willkommen|fussball|fußball)/;
 export function pwMangel(pw, name = '', mail = '') {

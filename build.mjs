@@ -1,8 +1,9 @@
 // Baut die fertige Seite im Ordner dist: alles aus public, Programm und Stylesheet zusammengefasst, dazu den Ratgeber, Kopfangaben
 // für Suchmaschinen und die Angaben im Impressum. Was nicht ins Repository gehört, kommt aus Umgebungsvariablen bei Netlify:
 //   IMPRESSUM_NAME, IMPRESSUM_STRASSE, IMPRESSUM_ORT, IMPRESSUM_MAIL, IMPRESSUM_TELEFON   Angaben zum Betreiber, nie im Repository
-//   OEFFENTLICH=ja   Suchmaschinen dürfen die Seite aufnehmen. Ohne vollständiges Impressum bricht der Build dann ab.
+//   OEFFENTLICH=ja   Suchmaschinen dürfen die Seite aufnehmen. Ohne vollständiges Impressum und ohne Mailzugang bricht der Build dann ab.
 import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { brotliCompressSync } from 'node:zlib';
 import { build, transform } from 'esbuild';
 import { esc, seite } from './netlify/lib/geruest.mjs';
 import { ERKLAERUNG, FRAGEN, GEWICHT, GLATT, NAMEN, START, alleFragen, wirkung } from './public/motor.js';
@@ -12,24 +13,24 @@ rmSync(P, { recursive: true, force: true }); cpSync(new URL('public/', import.me
 
 // ---------- Programm und Stylesheet zusammenfassen und verkleinern. Was erst später gebraucht wird (Schläger in 3D, Konto, Ball), bleibt ein
 // eigener Teil und lädt erst dann. Die Namen der Teile enthalten eine Prüfsumme, deshalb darf der Browser sie dauerhaft behalten.
-const identitaet = { name: 'identitaet', setup: (b) => b.onResolve({ filter: /^\.\/identity\.js$/ }, () => b.resolve('@netlify/identity', { kind: 'import-statement', resolveDir: import.meta.dirname })) };
 for (const n of readdirSync(P)) if (n.endsWith('.js')) rmSync(new URL(n, P));
-const { metafile } = await build({ entryPoints: ['public/app.js'], bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'none', outdir: 'dist', entryNames: '[name]', chunkNames: 'teile/[name]-[hash]', plugins: [identitaet], metafile: true });
+const { metafile } = await build({ entryPoints: ['public/app.js', 'public/kontakt.js'], bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'none', outdir: 'dist', entryNames: '[name]', chunkNames: 'teile/[name]-[hash]', metafile: true });
 const stil = (await transform(lies('stil.css'), { loader: 'css', minify: true, legalComments: 'none' })).code.trim(); schreib('stil.css', stil);
 const vorab = metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => `<link rel="modulepreload" href="${x.path.replace('dist/', '')}">`).join('\n');
 
 const offen = U.OEFFENTLICH === 'ja' && U.CONTEXT === 'production', url = (U.URL ?? '').replace(/^http:/, 'https:').replace(/\/$/, '');
-// Die Prüfung neuer Konten gibt es nur auf der öffentlichen Seite, warum steht in netlify/ereignisse/identity.mts.
-const pruefung = new URL('netlify/functions/identity.mts', import.meta.url);
-if (offen) cpSync(new URL('netlify/ereignisse/identity.mts', import.meta.url), pruefung); else rmSync(pruefung, { force: true });
-const PFLICHT = ['IMPRESSUM_NAME', 'IMPRESSUM_STRASSE', 'IMPRESSUM_ORT', 'IMPRESSUM_MAIL'], fehlt = PFLICHT.filter((k) => !U[k]?.trim());
-if (offen && fehlt.length) throw new Error(`OEFFENTLICH steht auf ja, aber im Impressum fehlt noch: ${fehlt.join(', ')}`);
+const PFLICHT = ['IMPRESSUM_NAME', 'IMPRESSUM_STRASSE', 'IMPRESSUM_ORT', 'IMPRESSUM_MAIL', 'MAIL_SERVER', 'MAIL_ABSENDER', 'MAIL_ANBIETER'], fehlt = PFLICHT.filter((k) => !U[k]?.trim());
+if (offen && fehlt.length) throw new Error(`OEFFENTLICH steht auf ja, aber es fehlt noch: ${fehlt.join(', ')}`);
 
-// ---------- Impressum und Datenschutz
-for (const n of ['impressum.html', 'datenschutz.html']) {
+// ---------- Feste Seiten aus dem Ordner seiten: Über den Belagfinder, Kontakt, Impressum, Datenschutz, Barrierefreiheit
+for (const datei of readdirSync(new URL('seiten/', import.meta.url))) {
+  const roh = readFileSync(new URL('seiten/' + datei, import.meta.url), 'utf8'), kopf = Object.fromEntries([...roh.matchAll(/^<!-- (\w+): (.*) -->$/gm)].map((m) => [m[1], m[2]])), name = datei.slice(0, -5);
+  let inhalt = roh.replace(/^<!-- \w+: .* -->\n/gm, '');
   // Die Telefonnummer ist freiwillig. Sind alle Pflichtangaben da und sie fehlt, verschwindet die Zeile.
-  const text = fehlt.length || U.IMPRESSUM_TELEFON?.trim() ? lies(n) : lies(n).replace(/<br>Telefon: <span[^>]*>[^<]*<\/span>/, '');
-  schreib(n, text.replace(/<span class="luecke" data-feld="(\w+)">[^<]*<\/span>/g, (ganz, k) => { const w = U[k]?.trim(); return !w ? ganz : k === 'IMPRESSUM_MAIL' ? `<a href="mailto:${esc(w)}">${esc(w)}</a>` : esc(w); }));
+  if (!fehlt.some((k) => k.startsWith('IMPRESSUM')) && !U.IMPRESSUM_TELEFON?.trim()) inhalt = inhalt.replace(/<br>Telefon: <span[^>]*>[^<]*<\/span>/, '');
+  if (U.IMPRESSUM_NAME?.trim()) inhalt = inhalt.replace('<p data-wer>Die Seite betreibe ich privat,', `<p>Ich heiße ${esc(U.IMPRESSUM_NAME.trim())} und betreibe die Seite privat,`);
+  inhalt = inhalt.replace(' data-wer', '').replace(/<span class="luecke" data-feld="(\w+)">[^<]*<\/span>/g, (ganz, k) => { const w = U[k]?.trim(); return !w ? ganz : k === 'IMPRESSUM_MAIL' ? `<a href="mailto:${esc(w)}">${esc(w)}</a>` : esc(w); });
+  schreib(name + '.html', seite({ titel: kopf.titel, kurz: kopf.kurz, pfad: '/' + name, url, skript: kopf.skript, inhalt, ...(name === 'ueber' && url && { daten: [{ '@type': 'AboutPage', name: kopf.titel, url: url + '/ueber', inLanguage: 'de', about: { '@id': url + '/#seite' } }] }) }));
 }
 
 // ---------- Suchmaschinen
@@ -39,7 +40,8 @@ const kopf = `${url ? `<link rel="canonical" href="${url}/">\n<meta property="og
 <meta property="og:title" content="Welcher Tischtennisbelag passt zu dir?">
 <meta property="og:description" content="${kurz}">
 <meta property="og:locale" content="de_DE">
-${ld([{ '@type': 'WebApplication', name: 'Belagfinder', ...(url && { url: url + '/' }), applicationCategory: 'SportsApplication', operatingSystem: 'Web', inLanguage: 'de', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: kurz }])}`;
+<meta property="og:site_name" content="Belagfinder">
+${ld([...(url ? [{ '@type': 'WebSite', '@id': url + '/#seite', name: 'Belagfinder', alternateName: 'Belagfinder Tischtennis', url: url + '/', inLanguage: 'de' }] : []), { '@type': 'WebApplication', name: 'Belagfinder', ...(url && { url: url + '/' }), applicationCategory: 'SportsApplication', operatingSystem: 'Web', inLanguage: 'de', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: kurz }])}`;
 // Die Startseite trägt ihr Stylesheet gleich mit sich. Das spart einen Weg zum Server, bevor etwas zu sehen ist. Die übrigen Seiten laden stil.css.
 schreib('index.html', start.replace(/<!--kopf-->[\s\S]*?<!--\/kopf-->/, () => `${vorab}\n${kopf}`).replace('<link rel="stylesheet" href="stil.css">', () => `<style>${stil}</style>`));
 schreib('robots.txt', offen ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${url}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
@@ -78,5 +80,14 @@ ${FRAGEN.map(([, titel, qs]) => `<h3>${titel}</h3>\n${qs.map(([id, f, , opt]) =>
 schreib('ratgeber.html', seite({ titel: 'Welcher Tischtennisbelag passt zu mir?', kurz: 'Was Tempo, Spin, Kontrolle, Härte und Ballbogen bedeuten, welcher Belag bei welchem Fehler hilft und wie der Belagfinder daraus rechnet.', pfad: '/ratgeber', url, daten: [{ '@type': 'FAQPage', inLanguage: 'de', mainEntity: H.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }], inhalt }));
 
 // ---------- Testumgebung: Jede Vorschau trägt „Test“ im Kopf, damit sie niemand mit der echten Seite verwechselt.
-if (['deploy-preview', 'branch-deploy'].includes(U.CONTEXT)) for (const n of ['index.html', 'impressum.html', 'datenschutz.html', 'ratgeber.html', '404.html']) schreib(n, lies(n).replace(/(<a class="marke"[^>]*>Belagfinder)</, '$1 <small>Test</small><'));
-console.log(offen ? `Öffentlich unter ${url}` : 'Nicht öffentlich: Suchmaschinen bleiben draußen.', fehlt.length ? `Im Impressum fehlt noch: ${fehlt.join(', ')}` : 'Impressum vollständig.');
+if (['deploy-preview', 'branch-deploy'].includes(U.CONTEXT)) for (const n of readdirSync(P).filter((n) => n.endsWith('.html'))) schreib(n, lies(n).replace(/(<a class="marke"[^>]*>Belagfinder)</, '$1 <small>Test</small><'));
+
+// ---------- Größe: Was die Startseite lädt, bis alles zu sehen ist, gepackt gerechnet. Wird es mehr als erlaubt, bricht der Build ab, bevor es jemand merkt.
+const GRENZE = { 'Text und Programm': [55, ['index.html', 'app.js', ...metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => x.path.replace('dist/', ''))]], 'Bilder und Schrift': [430, ['bild/schlaeger-rot.webp', 'bild/schlaeger-schwarz.webp', 'bild/tisch-quer.webp', 'bild/boden.webp', 'bild/ball.webp', 'fonts/libre-franklin.woff2']] };
+const kb = (n) => { const d = readFileSync(new URL(n, P)); return (/\.(html|js)$/.test(n) ? brotliCompressSync(d).length : d.length) / 1024; };
+for (const [was, [grenze, dateien]] of Object.entries(GRENZE)) {
+  const ist = Math.ceil(dateien.reduce((s, n) => s + kb(n), 0));
+  console.log(`${was} der Startseite: ${ist} von höchstens ${grenze} KB`);
+  if (ist > grenze) throw new Error(`${was} der Startseite: ${ist} KB sind mehr als die erlaubten ${grenze} KB. Entweder etwas weglassen oder die Grenze in build.mjs bewusst anheben.`);
+}
+console.log(offen ? `Öffentlich unter ${url}` : 'Nicht öffentlich: Suchmaschinen bleiben draußen.', fehlt.length ? `Vor der Veröffentlichung fehlt noch: ${fehlt.join(', ')}` : 'Alle Angaben sind da.');
