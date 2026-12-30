@@ -4,8 +4,8 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 
 ## Aufbau
 
-- `public/`: die Seite. `motor.js` rechnet die Empfehlung, `metriken.js` legt Metriken und Bewertungsbogen fest und gilt auch auf dem Server, `werte.js` fügt Register, Startwerte und Bewertungen zusammen, `konto.js` macht Anmeldung, Bewertung und Rückmeldung, `tests.js` merkt sich Beläge im Test, `schlaeger.js` ist die WebGL-Bühne mit dem Belagwechsel, `probe.js` klebt den gewählten Belag darauf, `praegung.js` zeichnet Name, Marke und Nummer als Höhenkarte, `regeln.js` prüft Benutzername, Passwort und Mail-Adresse und gilt auch auf dem Server, `404.html` erscheint bei jeder Adresse, die es nicht gibt.
-- `build.mjs`: baut daraus den Ordner `dist`, den Netlify ausliefert. Dabei entstehen der Ratgeber (Fragen, Wirkungen und Erklärungen aus `motor.js`), `robots.txt`, die Kopfangaben für Suchmaschinen und die Angaben im Impressum.
+- `public/`: die Seite. `motor.js` rechnet die Empfehlung, `metriken.js` legt Metriken und Bewertungsbogen fest und gilt auch auf dem Server, `werte.js` fügt Register, Startwerte und Bewertungen zusammen, `konto.js` macht Anmeldung, Bewertung und Rückmeldung, `tests.js` merkt sich Beläge im Test, `schlaeger.js` ist die WebGL-Bühne mit dem Belagwechsel, `probe.js` klebt den gewählten Belag darauf, `praegung.js` zeichnet Name, Marke und Nummer als Höhenkarte, `regeln.js` prüft Benutzername, Passwort und Mail-Adresse und gilt auch auf dem Server, `bewegung.js` enthält alle Bewegungen, die auf einen Klick folgen, `ball.js` den Ball auf der Startseite, `404.html` erscheint bei jeder Adresse, die es nicht gibt.
+- `build.mjs`: baut daraus den Ordner `dist`, den Netlify ausliefert. Programm und Stylesheet werden dabei zusammengefasst und verkleinert. Was erst später gebraucht wird, liegt unter `teile/` und lädt erst dann: Schläger in 3D, Konto, Ball. Außerdem entstehen der Ratgeber (Fragen, Wirkungen und Erklärungen aus `motor.js`), `robots.txt`, die Kopfangaben für Suchmaschinen und die Angaben im Impressum.
 - `netlify/functions/api.mts`: Register, Durchschnitte, Konto, Bewertungen unter `/api/...`
 - `netlify/functions/karte.mts` und `netlify/lib/karte.mts`: Eintrittskarte für neue Konten, siehe Schutz.
 - `netlify/functions/seiten.mts`: das Register als fertige Seiten unter `/belaege` und `/belaege/marke`, dazu `/sitemap.xml`. Startwerte kommen dort nie vor.
@@ -40,6 +40,8 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 
 - Die Seite ist ein Tisch von oben: Boden, weiße Linie, Tischfläche. Kopfzeile und Rand sind Ausschnitte desselben Fotos, gerechnet in Einheiten des Bildes (`--e` in `stil.css`).
 - Rot ist Vorhand, Schwarz ist Rückhand, auch auf dem Schläger. Eine Schrift: Libre Franklin.
+- Regeln für Aussehen und Bewegung stehen in `.ux-profile.md`, mit allen Ausnahmen.
+- Ladezeit: Die Startseite trägt ihr Stylesheet in sich, der schwarze Schläger lädt nach dem roten, der Ball zuletzt. Ein kleines Skript im Kopf verhindert, dass bei `#fragen` erst die Startseite aufblitzt. Wer es ändert, trägt die neue Prüfsumme in `netlify.toml` ein, `npm test` nennt sie.
 - Bilder und Lizenzen stehen in `public/lizenzen.txt`. Markennamen auf dem fotografierten Schläger sind entfernt, damit kein Hersteller bevorzugt wirkt.
 
 ## Testumgebung
