@@ -2,6 +2,7 @@ import type { Config, Context } from '@netlify/functions'
 import { purgeCache } from '@netlify/cache'
 import { Fehler, eigeneSeite, lies, privat, verschlossen, type Zeile } from '../lib/anfrage.mts'
 import { abmelden, anmelden, bestaetigen, nochmal, passwort, registrieren, vergessen } from '../lib/anmeldung.mts'
+import { jetztSichern, melden, meldungErledigt, sicherungEinspielen, sicherungHolen, uebersicht, zaehlen } from '../lib/betrieb.mts'
 import { sql } from '../lib/db.mts'
 import { geloescht, konto, nameFrei, nameGueltig, verlaengert, type Konto } from '../lib/konto.mts'
 import { gewichte, startwerte, werte } from '../lib/werte.mts'
@@ -139,7 +140,7 @@ async function daten(req: Request) {
 // Mit dem Konto verschwinden Bewertungen, Rückmeldungen, Anmeldungen und Links, dafür sorgt die Datenbank.
 async function kontoLoeschen(req: Request, context: Context) {
   const k = await angemeldet(req)
-  await sql`delete from nutzer where id = ${k.id}`
+  await sql`with weg as (delete from nutzer where id = ${k.id} returning id) insert into geloescht (id) select id from weg on conflict do nothing`
   leeren(context, 'werte')
   return privat({ geloescht: true }, 200, { 'Set-Cookie': geloescht })
 }
@@ -172,6 +173,17 @@ export default async (req: Request, context: Context) => {
       case 'POST bewertung': return await bewerten(req, context)
       case 'DELETE bewertung': return await zurueckziehen(req, url, context)
       case 'POST rueckmeldung': return await rueckmelden(req, context)
+      case 'POST meldung': return await melden(req, context)
+      case 'POST zaehlen': return await zaehlen(req)
+      case 'GET betrieb': return await uebersicht(req, context)
+      case 'POST betrieb/meldung': return await meldungErledigt(req)
+      case 'POST betrieb/sichern': return await jetztSichern(req)
+      case 'POST betrieb/sicherung': return await sicherungHolen(req)
+      case 'POST betrieb/einspielen': {
+        const antwort = await sicherungEinspielen(req)
+        for (const m of ['register', 'werte']) leeren(context, m)
+        return antwort
+      }
       case 'DELETE rueckmeldung': return await rueckmeldungLoeschen(req, url, context)
     }
     throw new Fehler(404, 'Diese Adresse gibt es nicht.')

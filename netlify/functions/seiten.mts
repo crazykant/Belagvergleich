@@ -42,7 +42,7 @@ export default async (req: Request, context: Context) => {
     const { marken, zahl: alle, am } = await register(), nach = new Map([...marken.keys()].map((m) => [adresse(m), m]))
     if (pfad === '/sitemap.xml') {
       // Marken mit weniger als 5 Belägen sind erreichbar, stehen aber nicht in der Sitemap: Für eine Suche geben sie zu wenig her.
-      const wege = ['/', '/ratgeber', '/belaege', ...[...nach].filter(([, m]) => marken.get(m)!.length >= 5).map(([a]) => '/belaege/' + a)]
+      const wege = ['/', '/ratgeber', '/ueber', '/kontakt', '/belaege', ...[...nach].filter(([, m]) => marken.get(m)!.length >= 5).map(([a]) => '/belaege/' + a)]
       return antwort(test, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${wege.map((w) => `<url><loc>${url}${w}</loc></url>`).join('\n')}\n</urlset>\n`, 'application/xml')
     }
     if (pfad === '/belaege') {

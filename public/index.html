@@ -15,12 +15,14 @@
 <link rel="stylesheet" href="stil.css">
 </head>
 <body data-tab="start">
+<a class="sprung" href="#main" id="sprung">Zum Inhalt</a>
 <header class="kante" id="leiste">
  <a class="marke" href="#start">Belagfinder</a>
  <a class="ich" href="#konto">Konto</a>
  <nav id="nav" aria-label="Bereiche der Seite"><a href="#fragen">Finder</a><a href="#ergebnis">Ergebnis</a><a href="#vergleich">Beläge</a><a href="#bewerten">Bewerten</a><a href="#erklaerung">Infos</a></nav>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
+<h1 id="ansicht" class="nurleser" tabindex="-1" hidden></h1>
 <noscript><p class="blatt">Diese Seite braucht JavaScript für den Fragebogen, den Vergleich und die Bewertungen.</p></noscript>
 
 <section id="s-start">
@@ -53,13 +55,14 @@
   <h2 id="etitel" class="nurleser"></h2>
   <div id="erg"></div>
  </div>
- <div class="blatt darunter" id="darunter"><div id="werte"></div><div><div id="weg"></div><div class="vorkauf"><h3>Bevor du kaufst</h3><ul id="hinweise"></ul></div></div></div>
+ <div class="blatt darunter" id="darunter"><div id="werte"></div><div><div id="weg"></div><div class="vorkauf"><h3>Bevor du kaufst</h3><ul id="hinweise"></ul></div>
+  <div class="vorkauf"><h3>Ergebnis mitnehmen</h3><p>Der Link enthält nur die Antworten, keinen Namen. Ausgedruckt passt alles auf eine Seite.</p><div class="knoepfe"><button type="button" class="btn" id="teilen">Link teilen</button><button type="button" class="btn zwei" id="drucken">Drucken oder als PDF sichern</button></div><div id="tmeld" role="status"></div></div></div></div>
 </section>
 
 <section id="s-vergleich" class="blatt" hidden>
  <h2>Beläge vergleichen</h2>
  <div id="duell"></div>
- <button type="button" class="text" id="alleerk" aria-pressed="false">Metriken erklären</button>
+ <div class="knoepfe"><button type="button" class="text" id="alleerk" aria-pressed="false">Metriken erklären</button><a class="text" id="falschwert" href="/kontakt?anlass=wert">Stimmt ein Wert nicht?</a></div>
  <h2 class="zweiter">Alle Beläge</h2>
  <div class="filter">
   <label>Suche<input id="q" type="search" placeholder="Marke oder Name" autocomplete="off"></label>
@@ -96,9 +99,12 @@
  <div><h3>Woher die Bilder kommen</h3><p>Schläger und Tisch hat <a href="https://unsplash.com/photos/a-ping-pong-paddle-resting-on-top-of-a-blue-and-green-table-v2rAiw1DX_Y">miniperde auf Unsplash</a> fotografiert, das Holz unter dem Belag stammt aus einem <a href="https://www.pexels.com/photo/wood-grain-82256/">Foto von tbee auf Pexels</a>. Die Markennamen auf dem Schläger sind wegretuschiert, der schwarze Belag und der Farbton des Tischs sind nachbearbeitet. Die Prägung am Fuß des Belags ist echten Belägen nachempfunden, mit Name, Marke und ITTF-Nummer. Die Logos der Hersteller zeigt sie nicht.</p></div>
  </div>
 </section>
+
+<section id="s-betrieb" class="blatt" hidden><h2>Übersicht</h2><div id="betrieb"></div></section>
 </main>
-<footer class="blatt"><p>Zulassung nach der Liste der ITTF, ohne Gewähr. Ob ein Belag noch lieferbar ist, weiß diese Seite nicht.</p><p><a href="/ratgeber">Ratgeber</a> <a href="/belaege">Beläge nach Marken</a> <a href="/impressum">Impressum</a> <a href="/datenschutz">Datenschutz</a></p></footer>
+<footer class="blatt"><p>Zulassung nach der Liste der ITTF, ohne Gewähr. Ob ein Belag noch lieferbar ist, weiß diese Seite nicht.</p><p><a href="/ueber">Über den Belagfinder</a> <a href="/kontakt">Kontakt</a> <a href="/ratgeber">Ratgeber</a> <a href="/belaege">Beläge nach Marken</a> <a href="/impressum">Impressum</a> <a href="/datenschutz">Datenschutz</a> <a href="/barrierefreiheit">Barrierefreiheit</a></p></footer>
 <div id="buehne" aria-hidden="true" hidden><img id="bbild" src="bild/schlaeger-rot.webp" width="1200" height="1687" alt="" loading="lazy"><p id="btext" aria-hidden="true"></p><canvas id="bleinwand"></canvas></div>
+<div id="blatt" aria-hidden="true"></div>
 <dialog id="dialog" aria-labelledby="dtitel"><form method="dialog"><h2 id="dtitel"></h2><p id="dtext"></p><div class="knoepfe"><button class="btn zwei" value="" id="dnein" autofocus></button><button class="btn rot" value="ja" id="dja"></button></div></form></dialog>
 <script type="module" src="app.js"></script>
 </body>

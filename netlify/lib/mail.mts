@@ -73,6 +73,13 @@ export const passwortGeaendert = (seite: string) => brief({
   klein: ['Warst du es selbst, musst du nichts tun.'],
 })
 
+// Hinweis für den Betreiber, wenn jemand über „Kontakt“ geschrieben hat. Die Mail-Adresse des Absenders steht nur in der Übersicht.
+export const neueNachricht = (seite: string, anlass: string, belag: string, text: string) => brief({
+  seite, betreff: `Neue Nachricht: ${anlass}`, vorschau: text.slice(0, 90),
+  titel: 'Jemand hat dir geschrieben', absaetze: [`**${anlass}**${belag ? `, zum Belag ${belag}` : ''}`, text.replaceAll('**', '')], knopf: ['Übersicht öffnen', `${seite}/#betrieb`],
+  klein: ['Diese Mail bekommst du als Betreiber des Belagfinders, höchstens dreimal in der Stunde.'],
+})
+
 // ---------- Versand
 export const versandBereit = () => !!umwelt('MAIL_SERVER')
 

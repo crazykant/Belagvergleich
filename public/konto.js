@@ -1,5 +1,5 @@
 // Konto anlegen und anmelden, Bewertungsbogen und der eigene Bereich unter #konto
-import { $, esc, lade, mehrzahl, monatstag, rueckfrage, sichere, skala11, zahl, suchfeld, suchHtml, tag, tsd } from './basis.js';
+import { $, esc, lade, mehrzahl, monatstag, rueckfrage, sichere, skala11, zahl, suchfeld, suchHtml, tag, titel, tsd } from './basis.js';
 import { api, holeKarte, karteJetzt } from './anfrage.js';
 import { D, beiAenderung, neueWerte } from './daten.js';
 import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
@@ -47,7 +47,7 @@ const ANSICHT = {
   drin: () => {
     const r = D.nachId.get(Z.belag), n = Z.konto.meine.length;
     if (Z.bereich) return bereich();
-    return `${r ? (Z.test ? testbogen(r) : bogen(r)) : `<div class="form">${suchHtml('bsuche', 'Welchen Belag kennst du?', '', D.da ? 'Marke oder Name' : 'Die Beläge laden noch.')}</div><p class="mut">Bewerte nur Beläge, die du selbst gespielt hast. Andere sehen nur den Durchschnitt.</p>`}
+    return `${r ? (Z.test ? testbogen(r) : bogen(r)) : `<div class="form">${suchHtml('bsuche', 'Welchen Belag kennst du?', '', D.da ? 'Marke oder Name' : 'Die Beläge laden noch.')}</div><p class="mut">Bewerte nur Beläge, die du selbst gespielt hast. Andere sehen nur den Durchschnitt. Dein Belag fehlt? <a href="/kontakt?anlass=belag">Sag Bescheid.</a></p>`}
      <p class="hin"><a href="#konto">${n ? `Deine ${n === 1 ? 'Bewertung' : `${tsd(n)} Bewertungen`} und dein Konto` : 'Dein Konto'}</a></p>`;
   },
 };
@@ -58,7 +58,7 @@ function bereich() {
   const eintrag = (b, text, ziel, knopf, label) => `<li><div><b>${esc(b.voll)}</b><span>${text}</span></div><a class="btn zwei" href="#${ziel}"${label ? ` aria-label="${esc(label)}"` : ''}>${knopf}</a></li>`;
   const meine = k.meine.map((m) => { const b = D.nachId.get(m.belag); return b ? eintrag(b, `${bogenFuer(b.art).pflicht.map((x) => `${METRIKEN[x].name} ${m.werte[x]}`).join(', ')}, ${tag(m.am)}`, 'bewerten/' + b.id, 'Ändern', `Bewertung für ${b.voll} ändern`) : ''; }).join('');
   const tests = offen.map((t) => eintrag(D.nachId.get(t.id), `${SEITE[t.seite]}, im Test seit ${tag(t.am)}`, `test/${t.id}-${t.seite}`, 'Rückmeldung geben')).join('') + k.tests.map((m) => { const b = D.nachId.get(m.belag); return b ? eintrag(b, `${SEITE[m.seite]}, Zufriedenheit ${m.zufrieden}, ${tag(m.am)}`, `test/${b.id}-${m.seite}`, 'Ändern', `Rückmeldung zu ${b.voll} ändern`) : ''; }).join('');
-  return `<p class="wer"><b>${esc(k.name)}</b>${esc(k.mail)}<br>dabei seit ${monatstag(k.seit)}</p><button type="button" class="btn zwei" data-tu="abmelden">Abmelden</button>
+  return `<p class="wer"><b>${esc(k.name)}</b>${esc(k.mail)}<br>dabei seit ${monatstag(k.seit)}</p><div class="knoepfe">${k.betreiber ? '<a class="btn" href="#betrieb">Übersicht für Betreiber</a>' : ''}<button type="button" class="btn zwei" data-tu="abmelden">Abmelden</button></div>
    <h3>Deine Bewertungen</h3>${meine ? `<ul class="meine">${meine}</ul>` : '<p>Noch keine. Fang mit dem Belag an, den du gerade spielst.</p>'}<div class="knoepfe"><a class="btn" href="#bewerten">Belag bewerten</a></div>
    ${tests ? `<h3>Deine Tests</h3><ul class="meine">${tests}</ul>` : ''}
    <h3>Einstellungen</h3>
@@ -100,6 +100,7 @@ function mal() {
   if (Z.art !== 'laedt') sichere('belagfinder-entwurf', Object.keys(Z.entwurf).length ? Z.entwurf : null);
   const r = Z.art === 'drin' && D.nachId.get(Z.belag);
   $('btitel').textContent = Z.art === 'passwort' ? 'Passwort ändern' : Z.art === 'vergessen' ? 'Passwort vergessen' : Z.bereich ? 'Dein Konto' : r ? (Z.test ? `Wie passt der ${r.name}?` : `${r.name} bewerten`) : 'Belag bewerten';
+  if (document.body.dataset.tab === 'bewerten') titel($('btitel').textContent);
   kasten.innerHTML = ANSICHT[Z.art]();
   if ($('brief')) $('brief').attachShadow({ mode: 'open' }).innerHTML = Z.vorschau.html;
   if (Z.art === 'raus' && Z.form === 'neu') holeKarte().catch(() => {}); // läuft im Hintergrund, solange jemand tippt

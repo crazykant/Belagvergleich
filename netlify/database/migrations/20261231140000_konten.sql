@@ -63,3 +63,9 @@ create table sicherungen (
   mangel text not null default '', -- leer: die Probe hat geklappt
   erstellt timestamptz not null default now()
 );
+
+-- Gelöschte Konten. Wird eine Sicherung eingespielt, bleiben sie gelöscht. Hier steht nur die Kennung, nach 60 Tagen verschwindet auch sie.
+create table geloescht (
+  id text primary key,
+  am timestamptz not null default now()
+);
