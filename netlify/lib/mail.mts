@@ -44,7 +44,7 @@ export const willkommen = (seite: string, ziel: string) => brief({
   knopf: ['Mail-Adresse bestätigen', ziel],
   liste: ['Damit kannst du gleich loslegen', [['Bewerte deinen jetzigen Belag.', 'Das dauert eine Minute und hilft allen, die gerade über ihn nachdenken.'], ['Finde heraus, was zu dir passt.', '21 Fragen zu deinem Spiel, danach siehst du je drei Vorschläge für Vorhand und Rückhand.'], ['Teste einen Vorschlag.', 'Sag uns nach ein paar Trainings, wie er passt. Aus deiner Rückmeldung lernt der Finder.']]],
   gruss: 'Viel Spaß an der Platte!\n**Dein Belagfinder**',
-  klein: [`Der Knopf geht nicht? Kopier diesen Link in deinen Browser: ${ziel}`, 'Der Link gilt zwei Tage. Du hast gar kein Konto angelegt? Dann musst du nichts tun, wir löschen deine Adresse nach zwei Tagen von selbst.', 'Nach deinem Passwort fragen wir dich nie per Mail.'],
+  klein: [`Der Knopf geht nicht? Kopier diesen Link in deinen Browser: ${ziel}`, 'Der Link gilt zwei Tage. Du hast gar kein Konto angelegt? Dann musst du nichts tun, danach löschen wir deine Adresse von selbst.', 'Nach deinem Passwort fragen wir dich nie per Mail.'],
 })
 
 export const neuesPasswort = (seite: string, ziel: string) => brief({

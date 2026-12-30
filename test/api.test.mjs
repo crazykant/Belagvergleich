@@ -108,6 +108,7 @@ for (const treiber of ['server', 'serverless']) describe(`Schnittstellen (${trei
     try {
       u.zustand.besitzer = true; const r = await ruf('basis'); u.zustand.besitzer = false;
       assert.equal(r.h.get('cache-control'), 'no-store'); assert.equal(r.h.get('netlify-cdn-cache-control'), null);
+      process.env.OEFFENTLICH = 'ja'; u.zustand.besitzer = true; assert.deepEqual((await ruf('basis')).d, { liste: [] }); u.zustand.besitzer = false; delete process.env.OEFFENTLICH; // öffentlich heißt öffentlich, auch wenn sich jemand bei Netlify angemeldet hat
       assert.deepEqual(r.d.liste[0], { ...einer, art: 'innen', zugelassen: true }); assert.equal(r.d.liste[1].zugelassen, false);
       assert.equal((await frisch(() => new Response(null, { status: 302, headers: { location: 'https://app.netlify.com/edge-access?x=1' } })))[1].length, 2);
       assert.equal((await frisch(() => new Response('', { status: 401 })))[1].length, 2);

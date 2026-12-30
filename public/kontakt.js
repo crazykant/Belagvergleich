@@ -2,6 +2,7 @@
 import { api, holeKarte, karteJetzt } from './anfrage.js';
 import { ANLASS } from './anlass.js';
 import { $, esc, suchfeld, suchHtml } from './basis.js';
+import { alsMail } from './regeln.js';
 
 const kasten = $('kontakt'), wahl = new URLSearchParams(location.search), K = 'belagfinder-nachricht';
 let art = Object.hasOwn(ANLASS, wahl.get('anlass')) ? wahl.get('anlass') : null, belag = null, liste = null;
@@ -39,12 +40,12 @@ kasten.addEventListener('submit', async (e) => {
   if (knopf.getAttribute('aria-busy') === 'true') return;
   if (!art) f.push(falsch('art', 'Sag noch, worum es geht.'));
   if (text.length < 5) f.push(falsch('text', 'Schreib bitte ein paar Worte dazu.'));
-  if (mail && !$('mail').validity.valid) f.push(falsch('mail', 'Gib eine Mail-Adresse wie name@beispiel.de ein.'));
+  if (mail && !alsMail(mail)) f.push(falsch('mail', 'Gib eine Mail-Adresse wie name@beispiel.de ein.'));
   if (f.length) return f[0].focus();
   knopf.setAttribute('aria-busy', 'true'); $('stand').className = ''; $('stand').textContent = 'Deine Nachricht wird gesendet.';
   try {
     await api('meldung', { methode: 'POST', d: { art, belag: art === 'wert' ? belag : null, text, mail, falle: $('betreff').value, karte: await karteJetzt() } });
-    merke(''); kasten.innerHTML = `<div tabindex="-1" id="danke"><h2>Danke, das ist angekommen.</h2><p>${mail ? 'Du bekommst eine Antwort per Mail.' : 'Ich schaue es mir an.'} ${art === 'wert' ? 'Am schnellsten ändert sich ein Wert, wenn du den Belag selbst bewertest.' : ''}</p><p><button type="button" class="btn zwei" data-neu="1">Noch eine Nachricht schreiben</button></p></div>`; $('danke').focus();
+    merke(''); kasten.innerHTML = `<div tabindex="-1" id="danke"><h2>Danke, das ist angekommen.</h2><p>${mail ? 'Gibt es etwas zu klären, melde ich mich per Mail.' : 'Ich schaue es mir an.'}${art === 'wert' ? ' Am schnellsten ändert sich ein Wert, wenn du den Belag selbst bewertest.' : ''}</p><p><button type="button" class="btn zwei" data-neu="1">Noch eine Nachricht schreiben</button></p></div>`; $('danke').focus();
   } catch (x) {
     knopf.removeAttribute('aria-busy'); $('stand').textContent = '';
     if (x.feld && $(x.feld + '-f')) return falsch(x.feld, x.message).focus();

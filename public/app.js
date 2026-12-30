@@ -98,8 +98,8 @@ const RANG = { t: ['schneller als', 'langsamer als'], h: ['härter als', 'weiche
 function rang(k, x) {
   const w = D.M[k].werte, n = w.length, unter = w.filter((y) => y < x - .049).length, ueber = w.filter((y) => y > x + .049).length, [viel, c] = unter >= ueber ? [0, unter] : [1, ueber];
   if (x == null || n < 3) return '';
-  if (c < n / 2) return 'im Mittelfeld';
-  return `${(RANG[k] ?? ['mehr als', 'weniger als'])[viel]} ${n < 20 ? `${c} von ${n} Belägen` : `${Math.min(9, Math.floor(10 * c / n))} von 10 Belägen`}`;
+  if (c < n * .6) return 'im Mittelfeld';
+  return `${(RANG[k] ?? ['höher als bei', 'niedriger als bei'])[viel]} ${n < 20 ? `${c} von ${n} Belägen` : `${Math.min(9, Math.floor(10 * c / n))} von 10 Belägen`}`;
 }
 // Ergebnis: alle Beläge als Hügel, darin die Nadeln für Vorschlag und jetzigen Belag, unten der Wunsch als heller Streifen
 function berg(id, k, name, nadeln, zone, klein) {
@@ -257,7 +257,7 @@ function blattDaten() {
     return v || r ? [[f, v === r ? `beide Seiten: ${v}` : [v && 'Vorhand: ' + v, r && 'Rückhand: ' + r].filter(Boolean).join('; ')]] : [];
   });
   return {
-    gast: !!gast, datum: monatstag(new Date().toLocaleDateString('sv')), text: $('zaehler').textContent.split('.')[0] + '.', url: meinLink(), kurz: location.host, antworten,
+    gast: !!gast, datum: monatstag(new Date().toLocaleDateString('sv')), text: $('zaehler').textContent.split('.')[0], url: meinLink(), kurz: location.host, antworten,
     gegen: (s) => (s.akt ? `Gegenüber ${esc(s.akt)}: ` : 'Dafür spricht: '),
     seiten: ['v', 'r'].map((s) => { const e = E[s]; return { k: s, name: SEITE[s], akt: e.p.akt?.name, jetzt: e.akt && { name: e.akt.r.voll, p: e.akt.p }, top: e.top.map(({ r, p }) => { const [gut, ach] = gruende(r, e.p); return { name: r.name, marke: r.marke, p, staerke: staerke(e.p, r), gut, ach }; }) }; }),
     zeilen: ['f', 'k', 's', 't', 'h', 'o', 'g', 'b'].map((k) => [NAMEN[k], ...['v', 'r'].map((s) => [E[s].leer ? '–' : `${MEHR_IST_OK[k] ? 'ab' : 'um'} ${zahl(D.skala[k](E[s].p.ziel[k]))}`, ...E[s].top.map(({ r }) => zahl(roh(r, k)))])]),

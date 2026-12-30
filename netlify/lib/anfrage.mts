@@ -29,8 +29,10 @@ export function eigeneSeite(req: Request) {
 export const umwelt = (name: string) => globalThis.Netlify?.env.get(name) ?? process.env[name]
 
 // Liegt die ganze Seite hinter der Anmeldung bei Netlify? Davon hängt ab, ob es Startwerte gibt und ob Mails ersatzweise auf der Seite erscheinen.
+// Steht OEFFENTLICH auf ja, lautet die Antwort immer nein, egal wer fragt.
 let probe = { bis: 0, zu: false }
 export async function verschlossen(context: Context): Promise<boolean> {
+  if (umwelt('OEFFENTLICH') === 'ja') return false
   if (context.user) return true
   if (probe.bis < Date.now()) {
     let zu = false

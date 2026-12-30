@@ -67,6 +67,7 @@ export async function raeumeAuf() {
   await sql`delete from sitzungen where zuletzt < now() - interval '30 days'`
   await sql`delete from links where erstellt < now() - interval '2 days'`
   await sql`delete from versuche where zeit < now() - interval '2 days'`
+  await sql`delete from karten where benutzt < now() - interval '1 day'`
   await sql`delete from meldungen where erledigt < now() - interval '90 days' or erstellt < now() - interval '1 year'`
   await sql`delete from zaehler where tag < current_date - 730`
   await sql`delete from geloescht where am < now() - interval '60 days'`

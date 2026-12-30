@@ -1,6 +1,6 @@
 // Konto anlegen, Adresse bestätigen, anmelden, Passwort zurücksetzen. Alles unter /api/konto/…
 import type { Context } from '@netlify/functions'
-import { nameMangel, pwMangel, wegwerf } from '../../public/regeln.js'
+import { alsMail, nameMangel, pwMangel, wegwerf } from '../../public/regeln.js'
 import { Fehler, lies, privat, verschlossen } from './anfrage.mts'
 import { sql } from './db.mts'
 import { pruefeKarte } from './karte.mts'
@@ -9,7 +9,6 @@ import { neuesPasswort, passwortGeaendert, schonDa, verschicke, versandBereit, w
 
 const GILT = { bestaetigen: '2 days', passwort: '1 hour' }
 const wort = (x: unknown) => (typeof x === 'string' ? x : '')
-const alsMail = (x: unknown) => { const m = wort(x).trim(); return m.length <= 254 && /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+\.[^\s@<>"(),;:\\[\].]{2,}$/.test(m) ? m : '' }
 const seite = (req: Request) => new URL(req.url).origin
 
 // Verschickt eine Mail. Ist noch kein Mailzugang eingetragen, zeigt die Seite sie ersatzweise an, aber nur, solange die ganze Seite verschlossen ist.

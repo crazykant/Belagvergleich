@@ -1,6 +1,6 @@
 import type { Config, Context } from '@netlify/functions'
 import { purgeCache } from '@netlify/cache'
-import { Fehler, eigeneSeite, lies, privat, verschlossen, type Zeile } from '../lib/anfrage.mts'
+import { Fehler, eigeneSeite, lies, privat, umwelt, verschlossen, type Zeile } from '../lib/anfrage.mts'
 import { abmelden, anmelden, bestaetigen, nochmal, passwort, registrieren, vergessen } from '../lib/anmeldung.mts'
 import { jetztSichern, melden, meldungErledigt, sicherungEinspielen, sicherungHolen, uebersicht, zaehlen } from '../lib/betrieb.mts'
 import { sql } from '../lib/db.mts'
@@ -39,7 +39,7 @@ async function register() {
 }
 
 // Die Startwerte dürfen nicht veröffentlicht werden. Deshalb gibt es sie nur, solange die ganze Seite hinter der Anmeldung bei Netlify liegt. Wird sie öffentlich, ist die Liste von selbst leer.
-const basis = async (context: Context) => ({ liste: Netlify.env.has('STARTWERTE') && (await verschlossen(context)) ? startwerte() : [] })
+const basis = async (context: Context) => ({ liste: umwelt('STARTWERTE') && (await verschlossen(context)) ? startwerte() : [] })
 
 async function angemeldet(req: Request): Promise<Konto> {
   const k = await konto(req)

@@ -3,6 +3,7 @@ import type { Context } from '@netlify/functions'
 import { ANLASS } from '../../public/anlass.js'
 import { alleFragen } from '../../public/motor.js'
 import { GENUG } from '../../public/metriken.js'
+import { alsMail } from '../../public/regeln.js'
 import { pruefePasswort } from './anmeldung.mts'
 import { Fehler, lies, privat, verschlossen } from './anfrage.mts'
 import { sql } from './db.mts'
@@ -19,7 +20,7 @@ export async function melden(req: Request, context: Context) {
   if (!Object.hasOwn(ANLASS, art)) throw new Fehler(400, 'Sag noch, worum es geht.', { feld: 'art' })
   if (text.length < 5) throw new Fehler(400, 'Schreib bitte ein paar Worte dazu.', { feld: 'text' })
   if (text.length > 2000) throw new Fehler(400, 'Das ist zu lang. Höchstens 2.000 Zeichen gehen.', { feld: 'text' })
-  if (mail && !/^[^\s@<>"(),;:\\[\]]+@[^\s@<>"(),;:\\[\]]+\.[^\s@<>"(),;:\\[\].]{2,}$/.test(mail)) throw new Fehler(400, 'Diese Mail-Adresse stimmt nicht.', { feld: 'mail' })
+  if (mail && !alsMail(mail)) throw new Fehler(400, 'Diese Mail-Adresse stimmt nicht.', { feld: 'mail' })
   const grund = d.falle !== '' ? 'Honigtopf' : await pruefeKarte(d.karte)
   if (grund) { console.warn('Nachricht abgelehnt:', grund); throw new Fehler(400, 'Die Nachricht kam nicht an. Lade die Seite neu und versuch es noch einmal.') }
   const [stand] = await sql`select count(*)::int as n from meldungen where erstellt > now() - interval '1 day'`
@@ -62,7 +63,7 @@ export async function uebersicht(req: Request, context: Context) {
       (select (max(s.zuletzt) at time zone 'Europe/Berlin')::date::text from sitzungen s where s.nutzer = n.id) as zuletzt from nutzer n order by n.erstellt desc limit 200`,
     sql`select t::date::text as tag, coalesce(z.zahl, 0)::int as zahl from generate_series((now() at time zone 'Europe/Berlin')::date - 29, (now() at time zone 'Europe/Berlin')::date, interval '1 day') t left join zaehler z on z.tag = t::date and z.was = 'besuch' order by t`,
     sql`select was, sum(zahl)::int as zahl from zaehler where tag > (now() at time zone 'Europe/Berlin')::date - 30 group by was`,
-    sql`select datei, zeilen, bytes, mangel, (erstellt at time zone 'Europe/Berlin')::date::text as am from sicherungen order by erstellt desc`,
+    sql`select datei, zeilen, bytes, mangel, (erstellt at time zone 'Europe/Berlin')::date::text as am, to_char(erstellt at time zone 'Europe/Berlin', 'FMHH24:MI') as um from sicherungen order by erstellt desc`,
     sql`select (max(stand) filter (where erfolg))::text as stand, (max(gelaufen) filter (where erfolg))::date::text as geprueft, (select meldung from abgleiche where not erfolg and gelaufen > now() - interval '40 days' order by gelaufen desc limit 1) as mangel from abgleiche`,
     sql`select count(*)::int as fassungen, max(erstellt)::date::text as am from gewichte`,
   ])

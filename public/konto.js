@@ -4,7 +4,7 @@ import { api, holeKarte, karteJetzt } from './anfrage.js';
 import { D, beiAenderung, neueWerte } from './daten.js';
 import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
 import { AB_RUECKMELDUNGEN, NAMEN, URTEILE, lerne } from './motor.js';
-import { PW_MIN, nameMangel, pwMangel, wegwerf } from './regeln.js';
+import { PW_MIN, alsMail, nameMangel, pwMangel, wegwerf } from './regeln.js';
 import { SEITE, imTest, jetzt, test, vergiss } from './tests.js';
 import { herein, lage, wandere } from './bewegung.js';
 
@@ -131,7 +131,7 @@ const TU = {
   async registrieren() {
     const name = $('name').value.normalize('NFKC').trim(), mail = $('mail').value.trim(), pw = $('pw').value, falle = $('betreff').value, nm = nameMangel(name), pm = pwMangel(pw, name, mail), f = [];
     if (nm) f.push(falsch('name', nm));
-    if (!$('mail').value.trim() || !$('mail').validity.valid) f.push(falsch('mail', 'Bitte gib eine gültige Mail-Adresse ein.'));
+    if (!alsMail(mail)) f.push(falsch('mail', 'Bitte gib eine gültige Mail-Adresse ein.'));
     else if (wegwerf(mail)) f.push(falsch('mail', 'Wegwerfadressen gehen hier nicht. Nimm eine Adresse, die du behältst.'));
     if (pm) f.push(falsch('pw', pm));
     if (f.length) return f[0].focus();
@@ -144,7 +144,7 @@ const TU = {
   },
   async anmelden() {
     const mail = $('mail').value.trim(), pw = $('pw').value, f = [];
-    if (!mail || !$('mail').validity.valid) f.push(falsch('mail', 'Bitte gib deine Mail-Adresse ein.'));
+    if (!alsMail(mail)) f.push(falsch('mail', 'Bitte gib deine Mail-Adresse ein.'));
     if (!pw) f.push(falsch('pw', 'Bitte gib dein Passwort ein.'));
     if (f.length) return f[0].focus();
     Z.mail = mail; leere('Du wirst angemeldet.');
@@ -160,7 +160,7 @@ const TU = {
   vergessen() { Z.feld = $('mail').value.trim(); meld(); wechsle('vergessen'); $('mail').focus(); },
   async zuruecksetzen() {
     const mail = Z.mail = $('mail').value.trim();
-    if (!mail || !$('mail').validity.valid) return falsch('mail', 'Bitte gib deine Mail-Adresse ein.').focus();
+    if (!alsMail(mail)) return falsch('mail', 'Bitte gib deine Mail-Adresse ein.').focus();
     leere('Die Mail wird angefordert.');
     // Ob es das Konto gibt, verrät die Seite nicht.
     const { vorschau = null } = await api('konto/vergessen', { methode: 'POST', d: { mail } });
@@ -264,7 +264,7 @@ kasten.addEventListener('focusout', (e) => {
   const el = e.target, w = el.value?.trim();
   if (e.relatedTarget?.closest('button')) return; // den Rest prüft der Knopf. Eine Meldung jetzt würde ihn unter dem Finger wegschieben
   if (!w || !$(el.id + '-f') || el.closest('[data-tu=anmelden]')) return; // leere Felder meldet erst der Knopf
-  if (el.id === 'mail' && !el.validity.valid) falsch('mail', 'Gib eine Mail-Adresse wie name@beispiel.de ein.');
+  if (el.id === 'mail' && !alsMail(w)) falsch('mail', 'Gib eine Mail-Adresse wie name@beispiel.de ein.');
   const m = el.id === 'pw' ? pwMangel(el.value, $('name')?.value ?? Z.konto?.name, $('mail')?.value ?? Z.konto?.mail) : el.id === 'name' ? nameMangel(w.normalize('NFKC')) : '';
   if (m) falsch(el.id, m);
 });
