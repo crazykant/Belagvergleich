@@ -27,3 +27,11 @@ it('bewegt nur transform und opacity und hält sich an vier Dauern', () => { // 
   assert.doesNotMatch(auftritt.replace(/clip-path:inset/g, ''), /from\{[^}]*(?:width|height|top|left|margin|padding|clip-path)/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\*,::before,::after,::backdrop\{transition:none!important;animation:none!important\}/);
 });
+it('lässt den Schläger an der Tischkante enden, damit der Griff am Handy nicht über dem Text liegt', () => {
+  const q = lies('public/schlaeger.js'), bild = q.slice(q.indexOf('// 2 Bild')), an = bild.indexOf('gl.scissor('), aus = bild.indexOf('gl.disable(gl.SCISSOR_TEST)');
+  assert.ok(an > 0 && an < bild.indexOf('flaeche(N.boden') && bild.indexOf('blatt(seite[x], x, {})') < aus && aus < bild.indexOf('of Z.flug)'));
+  assert.match(lies('public/probe.js'), /ende: a\.bottom - c\.top/);
+});
+it('nennt Knöpfe für Vorlesegeräte so, wie sie zu sehen sind', () => {
+  assert.match(lies('public/app.js'), /aria-label="\$\{g \? 'Gewählt' : 'Vergleichen'\}: \$\{esc\(r\.voll\)\}">\$\{g \? 'Gewählt' : 'Vergleichen'\}</);
+});

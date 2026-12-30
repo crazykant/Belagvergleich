@@ -111,7 +111,7 @@ export async function buehne(canvas, { lage }) {
   const wuerfe = Array.from({ length: 15 }, (_, i) => { const a = i * 2.39996, r = Math.sqrt((i + .5) / 15); return [-.16 + Math.cos(a) * r * .22, .26 + Math.sin(a) * r * .22]; });
 
   const seite = { v: null, r: null }, Z = { drehung: 0, vorn: 'v', flug: [], kipp: 0, laeuft: 0, tempo: 1, naechster: null, kommt: null };
-  let B = 1, H = 1, K = { x: 0, y: 0, s: 1, w: 0 }, px = 1;
+  let B = 1, H = 1, K = { x: 0, y: 0, s: 1, w: 0, ende: 1 }, px = 1;
 
   // Höhenkarte der Prägung, nur für den Streifen am Fuß des Belags
   const PF_ = FELD_PRAEGUNG, leinwand = document.createElement('canvas'); leinwand.width = 2048; leinwand.height = Math.round(2048 * (PF_[3] - PF_[1]) / (PF_[2] - PF_[0]));
@@ -153,12 +153,15 @@ export async function buehne(canvas, { lage }) {
     // 2 Bild
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // Der Schläger endet an der Tischkante, darunter liegt das weiße Blatt mit dem Text. Nur ein fliegender Belag darf darüber.
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, Math.round((H - K.ende) * px)), canvas.width, canvas.height);
     flaeche(N.boden, 3, T.schatten, FELD.schatten, { stark: Z.ruhe ?? 1 });
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
     if (dreht) flaeche(N.rand, 2, T.holz, FELD.schlaeger);
     flaeche(Math.cos(Z.drehung) >= 0 ? N.vorn : N.hinten, 1, T.holz, FELD.schlaeger, { hell: 1 - .35 * Math.abs(Math.sin(Z.drehung)) });
     gl.disable(gl.BLEND);
     for (const x of ['v', 'r']) if (seite[x] && seite[x] !== Z.kommt && (dreht || x === s)) blatt(seite[x], x, {});
+    gl.disable(gl.SCISSOR_TEST);
     for (const x of Z.flug) blatt(x.b, s, x);
   }
 
@@ -207,7 +210,7 @@ export async function buehne(canvas, { lage }) {
 
   const groesse = () => {
     const r = canvas.getBoundingClientRect(); if (!r.width) return; px = Math.min(devicePixelRatio || 1, 2); B = r.width; H = r.height;
-    canvas.width = Math.round(B * px); canvas.height = Math.round(H * px); const l = lage(B, H); K = { x: l.x, y: l.y, s: l.breite / 1106, w: l.winkel * Math.PI / 180 }; male();
+    canvas.width = Math.round(B * px); canvas.height = Math.round(H * px); const l = lage(B, H); K = { x: l.x, y: l.y, s: l.breite / 1106, w: l.winkel * Math.PI / 180, ende: l.ende ?? H }; male();
   };
   new ResizeObserver(groesse).observe(canvas); groesse();
   return { wechsle, male, groesse, stelle: (t, a, n) => { stelle(t, a, n); male(); }, Z, seite, drucke, gl };

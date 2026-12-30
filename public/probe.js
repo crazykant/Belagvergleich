@@ -14,7 +14,7 @@ function platz() {
   const breite = gross ? Math.min(i * .74, h * .62) : Math.min(i * .82, h * .82);
   return { x: l + i * .5, y: breite * .51 + (gross ? Math.max(26, (h - breite * 1.72) * .4) : h * .07), breite, winkel: 8 };
 }
-const lage = () => { const p = platz(), a = ort.getBoundingClientRect(), c = $('bleinwand').getBoundingClientRect(); return { ...p, x: p.x + a.left - c.left, y: p.y + a.top - c.top }; };
+const lage = () => { const p = platz(), a = ort.getBoundingClientRect(), c = $('bleinwand').getBoundingClientRect(); return { ...p, x: p.x + a.left - c.left, y: p.y + a.top - c.top, ende: a.bottom - c.top }; }; // ende: Kante des Tischs in der Leinwand
 function ersatz(seite, r) {
   const p = platz(), s = p.breite / 1106, st = kasten.style;
   $('bbild').src = `bild/schlaeger-${seite === 'v' ? 'rot' : 'schwarz'}.webp`;
