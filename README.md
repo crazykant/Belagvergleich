@@ -15,6 +15,7 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 - Bewerten darf nur, wer seine Mail-Adresse bestätigt hat. Je Konto und Belag zählt eine Bewertung.
 - Ohne Schalter erscheinen nur Beläge mit mehr als 5 Bewertungen (`GENUG` in `metriken.js`).
 - Vorschläge gibt es ab 5 solchen Belägen (`MIN_AUSWAHL` in `motor.js`), vorher zeigt die Seite das Wunschprofil in Worten.
+- Startwerte lädt man unter „Infos“ aus einer JSON-Datei. Sie bleiben im eigenen Browser und werden mit den Bewertungen der Mitglieder verrechnet (`daten.js`).
 - Werte von revspin.net oder rubbermetrics dürfen hier nicht hinein, beide verbieten die Weiterveröffentlichung.
 
 ## Prüfen

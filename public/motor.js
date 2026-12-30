@@ -52,9 +52,9 @@ export const felder = ([id, , typ]) => (SEITIG[typ] ? [id + '_v', id + '_r'] : [
 
 // Tempo, Spin und Kontrolle: Nutzer vergeben fast nur hohe Zahlen, deshalb zählt der Abstand zum Durchschnitt aller Beläge.
 // Bis genug Beläge bewertet sind, stützt eine angenommene Mitte und Streuung die Rechnung.
-const ANNAHME = { t: [7.2, .6], s: [7.6, .6], k: [7.4, .6] };
-// Die übrigen Regler haben klare Enden (weich bis hart), hier gilt die Zahl selbst. [bei 0, bei 1, Mitte]
-const FEST = { h: [1, 9, 5], o: [0, 9, 2.5], g: [3, 9.5, 6.5], b: [2, 9, 5.5], w: [2, 9, 5], d: [3, 9.5, 6.5] };
+const ANNAHME = { t: [8.7, .4], s: [8.9, .4], k: [8.7, .3] };
+// Für die übrigen Metriken gilt die Zahl selbst, im Bereich, den Beläge tatsächlich erreichen. [bei 0, bei 1, Mitte]
+const FEST = { h: [1.5, 9.5, 5.5], o: [0, 9, 2.5], g: [6, 9.4, 8], b: [3.5, 8.2, 6], w: [2, 7.7, 5], d: [5.5, 9.2, 7.6] };
 const MITTE_ZAEHLT = 6; // Gewicht der Annahme, gerechnet in Belägen
 
 // Setzt r.v (0 bis 1 je Metrik) und liefert je Metrik die Umrechnung zurück auf die angezeigte Skala.

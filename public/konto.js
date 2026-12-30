@@ -1,6 +1,6 @@
 // Anmeldung über Netlify Identity und der Bewertungsbogen
 import * as I from './identity.js';
-import { $, esc, lade, mehrzahl, sichere, suchfeld, suchHtml, tag, tsd } from './basis.js';
+import { $, esc, lade, mehrzahl, rueckfrage, sichere, verdeckt, zahl, suchfeld, suchHtml, tag, tsd } from './basis.js';
 import { D, beiAenderung, neueWerte } from './daten.js';
 import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
 
@@ -9,11 +9,11 @@ const NAME_HILFE = '3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich, Unters
 const NAME_FALSCH = 'Der Benutzername braucht 3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich oder Unterstrich.';
 // art: laedt, aus (Anmeldung nicht eingeschaltet), raus (anmelden oder Konto anlegen), mail (Bestätigung steht aus),
 // vergessen, passwort (neues setzen), name (anderen Benutzernamen wählen), drin
-const Z = { art: 'laedt', form: 'neu', konto: null, belag: null, entwurf: {}, mail: '', pw: '', offenMail: false, zu: false };
+const Z = { art: 'laedt', form: 'neu', konto: null, belag: null, entwurf: lade('belagfinder-entwurf') ?? {}, mail: '', pw: '', offenMail: false };
 const kasten = $('bewertung');
 
 const meld = (text = '', schlecht = false) => { $('bmeld').className = schlecht ? 'schlecht' : ''; $('bmeld').textContent = text; };
-const nachOben = () => { const y = $('main').getBoundingClientRect().top + scrollY - $('nav').offsetHeight; if (scrollY > y) scrollTo(0, Math.max(0, y)); $('btitel').focus({ preventScroll: true }); };
+const nachOben = () => { const y = $('main').getBoundingClientRect().top + scrollY - verdeckt(); if (scrollY > y) scrollTo(0, Math.max(0, y)); $('btitel').focus({ preventScroll: true }); };
 
 async function api(weg, { methode = 'GET', d } = {}) {
   await I.refreshSession().catch(() => {});
@@ -63,7 +63,7 @@ const ANSICHT = {
     const r = D.nachId.get(Z.belag), k = Z.konto;
     return `${r ? bogen(r) : `<div class="form">${suchHtml('bsuche', 'Welchen Belag kennst du?', '', D.da ? 'Marke oder Name' : 'Die Beläge laden noch.')}</div><p class="mut">Bewerte nur Beläge, die du selbst gespielt hast. Andere sehen nur den Durchschnitt.</p>`}
      <h3>Deine Bewertungen</h3>${k.meine.length ? `<ul class="meine">${k.meine.map((m) => { const b = D.nachId.get(m.belag); return b ? `<li><div><b>${esc(b.voll)}</b><span>${bogenFuer(b.art).pflicht.map((x) => `${METRIKEN[x].name} ${m.werte[x]}`).join(', ')}, ${tag(m.am)}</span></div><a class="btn zwei" href="#bewerten/${b.id}" aria-label="Bewertung für ${esc(b.voll)} ändern">Ändern</a></li>` : ''; }).join('')}</ul>` : '<p>Noch keine. Such oben deinen Belag und leg los.</p>'}
-     <div class="konto"><h3>Dein Konto</h3><p>${esc(k.name)}, ${esc(k.mail)}</p>${Z.zu ? `<p><b>Willst du dein Konto wirklich löschen?</b> ${k.meine.length ? `${k.meine.length === 1 ? 'Deine Bewertung verschwindet' : `Deine ${tsd(k.meine.length)} Bewertungen verschwinden`} auch aus den Durchschnitten. ` : ''}Das lässt sich nicht rückgängig machen.</p><div class="knoepfe"><button type="button" class="btn weg" data-tu="kontoLoeschen">Konto endgültig löschen</button><button type="button" class="btn zwei" data-tu="behalten">Konto behalten</button></div>` : '<div class="knoepfe"><button type="button" class="btn zwei" data-tu="abmelden">Abmelden</button><button type="button" class="text" data-tu="loeschfrage">Konto löschen</button></div>'}</div>`;
+     <div class="konto"><h3>Dein Konto</h3><p>${esc(k.name)}, ${esc(k.mail)}</p><div class="knoepfe"><button type="button" class="btn zwei" data-tu="abmelden">Abmelden</button><button type="button" class="text" data-tu="kontoLoeschen">Konto löschen</button></div></div>`;
   },
 };
 
@@ -71,19 +71,20 @@ const ANSICHT = {
 const meine = (id) => Z.konto?.meine.find((m) => m.belag === id);
 function bogen(r) {
   const { pflicht, frei } = bogenFuer(r.art), schon = meine(r.id), e = (Z.entwurf[r.id] ??= { ...schon?.werte });
-  const wert = (k) => { const m = METRIKEN[k]; return `<div class="wert" data-k="${k}"><div><b id="w-${k}">${m.name}</b><p id="wh-${k}">${m.was}</p></div><div><div class="elf" role="radiogroup" aria-labelledby="w-${k}" aria-describedby="wh-${k}">${Array.from({ length: 11 }, (_, i) => `<label><input type="radio" name="w-${k}" value="${i}"${e[k] === i ? ' checked' : ''}>${i}</label>`).join('')}</div><div class="enden"><span>${m.links}</span><span>${m.rechts}</span></div><p class="fehler" hidden>Bitte wähle hier eine Zahl.</p></div></div>`; };
-  return `<form data-tu="speichern" novalidate><div class="rb"><p class="mut">${esc(r.marke)}, ${ARTEN[r.art]}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}</p><p>Vergleiche mit allen Belägen, die du kennst. 5 ist Mittelmaß.</p></div>
+  const wert = (k) => { const m = METRIKEN[k]; return `<div class="wert" data-k="${k}"><div><b id="w-${k}">${m.name}</b><p id="wh-${k}">${m.was}${r.w[k] != null ? ` Bisher im Schnitt ${zahl(r.w[k])}.` : ''}</p></div><div><div class="elf" role="radiogroup" aria-labelledby="w-${k}" aria-describedby="wh-${k}">${Array.from({ length: 11 }, (_, i) => `<label><input type="radio" name="w-${k}" value="${i}"${e[k] === i ? ' checked' : ''}>${i}</label>`).join('')}</div><div class="enden"><span>${m.links}</span><span>${m.rechts}</span></div><p class="fehler" hidden>Bitte wähle hier eine Zahl.</p></div></div>`; };
+  return `<form data-tu="speichern" novalidate><div class="rb"><p class="mut">${esc(r.marke)}, ${ARTEN[r.art]}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}</p><p>Vergleiche mit allen Belägen, die du kennst. Bei Tempo, Spin und Kontrolle liegen moderne Beläge meist zwischen 8 und 9,5.</p></div>
    <div>${pflicht.map(wert).join('')}</div><h3 style="margin:26px 0 4px">Freiwillig</h3><p style="margin-bottom:14px">Lass weg, was du nicht einschätzen kannst. Tippst du eine Zahl noch einmal an, ist das Feld wieder leer.</p><div>${frei.map(wert).join('')}</div>
    <div class="knoepfe" style="margin-top:8px"><button class="btn">${schon ? 'Änderung speichern' : 'Bewertung speichern'}</button><a class="btn zwei" href="#bewerten">Anderen Belag wählen</a>${schon ? `<button type="button" class="text" data-tu="bewertungLoeschen">Bewertung löschen</button>` : ''}</div></form>`;
 }
 
 function mal() {
+  if (Z.art !== 'laedt') sichere('belagfinder-entwurf', Object.keys(Z.entwurf).length ? Z.entwurf : null);
   const r = Z.art === 'drin' && D.nachId.get(Z.belag);
   $('btitel').textContent = Z.art === 'passwort' ? 'Passwort ändern' : Z.art === 'vergessen' ? 'Passwort vergessen' : r ? `${r.name} bewerten` : 'Belag bewerten';
   kasten.innerHTML = ANSICHT[Z.art]();
-  if ($('bsuche')) suchfeld('bsuche', () => (D.da ? D.alle : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; });
+  if ($('bsuche')) suchfeld('bsuche', () => (D.da ? D.alle.filter((r) => r.id > 0) : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; });
 }
-const wechsle = (art, mehr = {}) => { Object.assign(Z, { art, zu: false, ...mehr }); mal(); };
+const wechsle = (art, mehr = {}) => { Object.assign(Z, { art, ...mehr }); mal(); };
 
 // ---------- Abläufe
 async function holeIch() {
@@ -157,18 +158,18 @@ const TU = {
     if (fehlt.length) { const el = kasten.querySelector(`.wert[data-k="${fehlt[0]}"]`); el.scrollIntoView({ block: 'center' }); el.querySelector('input').focus({ preventScroll: true }); return; }
     const j = await api('bewertung', { methode: 'POST', d: { belag: r.id, werte: e } });
     Z.konto.meine = j.meine; delete Z.entwurf[r.id]; Z.belag = null; history.replaceState(null, '', '#bewerten'); neueWerte(r.id, j.werte);
-    mal(); meld(`Gespeichert: ${r.voll}. Der Belag hat jetzt ${mehrzahl(j.werte.n, 'Bewertung', 'Bewertungen')}.${j.werte.n < GENUG ? ` Ab ${GENUG} erscheint er ohne Schalter in der Liste.` : ''}`); nachOben();
+    mal(); meld(`Gespeichert: ${r.voll}. Der Belag hat jetzt ${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}.${r.n < GENUG ? ` Ab ${GENUG} erscheint er ohne Schalter in der Liste.` : ''}`); nachOben();
   },
-  async bewertungLoeschen(b) {
-    if (!b.dataset.sicher) { b.dataset.sicher = 1; b.textContent = 'Wirklich löschen?'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sicher; b.textContent = 'Bewertung löschen'; } }, 4000); return; }
-    const r = D.nachId.get(Z.belag), j = await api('bewertung?belag=' + r.id, { methode: 'DELETE' });
+  async bewertungLoeschen() {
+    const r = D.nachId.get(Z.belag);
+    if (!(await rueckfrage(`Bewertung für ${r.voll} löschen?`, 'Deine Werte zählen dann nicht mehr im Durchschnitt.', 'Bewertung löschen', 'Bewertung behalten'))) return;
+    const j = await api('bewertung?belag=' + r.id, { methode: 'DELETE' });
     Z.konto.meine = j.meine; delete Z.entwurf[r.id]; Z.belag = null; history.replaceState(null, '', '#bewerten'); neueWerte(r.id, j.werte); mal(); meld(`Deine Bewertung für ${r.voll} ist gelöscht.`); nachOben();
   },
   async abmelden() { await I.logout(); wechsle('raus', { konto: null, entwurf: {}, form: 'alt', pw: '' }); meld('Du bist abgemeldet.'); nachOben(); },
-  loeschfrage() { Z.zu = true; mal(); kasten.querySelector('[data-tu=behalten]').focus(); },
-  behalten() { Z.zu = false; mal(); kasten.querySelector('[data-tu=loeschfrage]').focus(); },
   async kontoLoeschen() {
     const ids = Z.konto.meine.map((m) => m.belag);
+    if (!(await rueckfrage(`Konto „${Z.konto.name}“ löschen?`, `${ids.length ? `${ids.length === 1 ? 'Deine Bewertung verschwindet' : `Deine ${tsd(ids.length)} Bewertungen verschwinden`} auch aus den Durchschnitten. ` : ''}Das lässt sich nicht rückgängig machen.`, 'Konto löschen', 'Konto behalten'))) return;
     await api('ich', { methode: 'DELETE' });
     await I.logout().catch(() => {});
     wechsle('raus', { konto: null, entwurf: {}, belag: null, form: 'neu', mail: '', pw: '' }); meld('Dein Konto und alle deine Bewertungen sind gelöscht.'); nachOben();
@@ -203,6 +204,15 @@ kasten.addEventListener('click', (e) => {
 });
 kasten.addEventListener('change', (e) => { if (e.target.type === 'radio' && e.target.checked) { Z.entwurf[Z.belag][e.target.name.slice(2)] = +e.target.value; e.target.closest('.wert').querySelector('.fehler').hidden = true; } });
 kasten.addEventListener('input', (e) => { const f = $(e.target.id + '-f'); if (f && !f.hidden) { f.hidden = true; e.target.removeAttribute('aria-invalid'); } });
+
+kasten.addEventListener('focusout', (e) => {
+  const el = e.target, w = el.value?.trim();
+  if (!w || !$(el.id + '-f') || el.closest('[data-tu=anmelden]')) return; // leere Felder meldet erst der Knopf
+  if (el.id === 'mail' && !el.validity.valid) falsch('mail', 'Gib eine Mail-Adresse wie name@beispiel.de ein.');
+  if (el.id === 'pw' && el.value.length < PW_MIN) falsch('pw', `Nimm mindestens ${PW_MIN} Zeichen.`);
+  if (el.id === 'name' && !/^[\p{L}\p{N}][\p{L}\p{N}._-]{1,18}[\p{L}\p{N}]$/u.test(w)) falsch('name', NAME_FALSCH);
+});
+for (const art of ['click', 'change', 'submit']) kasten.addEventListener(art, () => sichere('belagfinder-entwurf', Z.entwurf));
 
 // ---------- Schnittstelle zum Hauptprogramm
 let bereit;

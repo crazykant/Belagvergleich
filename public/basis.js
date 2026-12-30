@@ -6,6 +6,14 @@ export const tsd = (n) => n.toLocaleString('de-DE');
 export const mehrzahl = (n, eins, viele) => `${tsd(n)} ${n === 1 ? eins : viele}`;
 export const tag = (iso) => iso?.split('-').reverse().map((x) => +x).join('.') ?? '';
 export const monatstag = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
+// Rückfrage vor allem, was etwas löscht. Der Fokus liegt auf dem harmlosen Knopf, Esc bricht ab.
+export const rueckfrage = (titel, text, ja, nein) => new Promise((fertig) => {
+  const d = $('dialog');
+  $('dtitel').textContent = titel; $('dtext').textContent = text; $('dja').textContent = ja; $('dnein').textContent = nein; d.returnValue = '';
+  d.addEventListener('close', () => fertig(d.returnValue === 'ja'), { once: true }); d.showModal();
+});
+// Bis hierhin verdeckt die Kopfleiste den Inhalt. Auf dem Handy steht die Navigation unten.
+export const verdeckt = () => (matchMedia('(min-width:860px)').matches ? $('leiste').offsetHeight : 0);
 // Suche ohne Rücksicht auf Akzente, Großschreibung und Satzzeichen
 export const flach = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
 const eng = (s) => flach(s).replace(/[^a-z0-9]/g, '');
