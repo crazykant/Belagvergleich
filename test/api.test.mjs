@@ -33,7 +33,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
     assert.equal(r.d.belaege.filter((b) => b[3] === 3).length, 56);
   });
   it('startet ohne Bewertungen und liegt im Zwischenspeicher', async () => {
-    assert.deepEqual((await ruf('werte')).d, { werte: [] }); await ruf('werte'); assert.equal(u.aufrufe['/api/werte'], 1);
+    assert.deepEqual((await ruf('werte')).d, { werte: [], gewichte: { fassung: 0, faktor: {}, start: {}, zahl: 0, am: null } }); await ruf('werte'); assert.equal(u.aufrufe['/api/werte'], 1);
   });
   it('lässt niemanden ohne Anmeldung bewerten', async () => {
     assert.equal((await ruf('bewertung', { methode: 'POST', d: { belag, werte: W } })).s, 401); assert.equal((await ruf('ich')).s, 401);
@@ -46,7 +46,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   });
   it('legt das Konto beim ersten Aufruf nach der Bestätigung an', async () => {
     await neu('anna@example.com', 'Anna');
-    const r = await ruf('ich', { als: 'Anna' }); assert.equal(r.s, 200); assert.deepEqual(r.d, { name: 'Anna', mail: 'anna@example.com', meine: [] }); assert.equal(r.h.get('Cache-Control'), 'no-store');
+    const r = await ruf('ich', { als: 'Anna' }); assert.equal(r.s, 200); assert.deepEqual(r.d, { name: 'Anna', mail: 'anna@example.com', meine: [], tests: [] }); assert.equal(r.h.get('Cache-Control'), 'no-store');
   });
   it('prüft Benutzernamen', async () => {
     const f = async (name) => (await ruf('name', { methode: 'POST', d: { name } })).d;
@@ -55,7 +55,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   });
   it('fragt bei doppeltem Namen nach einem neuen', async () => {
     await neu('zwei@example.com', 'ANNA');
-    assert.deepEqual((await ruf('ich', { als: 'ANNA' })).d, { name: null, mail: 'zwei@example.com', wunsch: 'ANNA', meine: [] });
+    assert.deepEqual((await ruf('ich', { als: 'ANNA' })).d, { name: null, mail: 'zwei@example.com', wunsch: 'ANNA', meine: [], tests: [] });
     assert.equal((await ruf('bewertung', { als: 'ANNA', methode: 'POST', d: { belag, werte: W } })).s, 409);
     assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'anna' } })).s, 409); assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'x' } })).s, 400);
     assert.equal((await ruf('ich', { als: 'ANNA', methode: 'POST', d: { name: 'Zweiter' } })).d.name, 'Zweiter');
@@ -88,6 +88,27 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
     const r = await ruf('bewertung?belag=' + noppe, { als: 'Anna', methode: 'DELETE' }); assert.equal(r.d.werte, null); assert.equal(r.d.meine.length, 1);
     assert.equal((await ruf('bewertung', { als: 'Anna', methode: 'DELETE' })).s, 400);
   });
+  it('nimmt eine Rückmeldung samt Fragebogen an und zählt sie', async () => {
+    const f = { ttr: 2, schlag: 0, stoert: [0, 5], gegner: [1] }, post = (d, als = 'Anna') => ruf('rueckmeldung', { als, methode: 'POST', d: { belag, seite: 'v', zufrieden: 7, urteil: { t: 1, h: 0 }, antworten: f, ...d } });
+    assert.equal((await post({}, null)).s, 401);
+    const r = await post({ vorher: belag + 1 });
+    assert.equal(r.s, 200); assert.equal(r.d.neu, true); assert.equal(r.d.gewichte.zahl, 1); assert.deepEqual(r.d.tests.map(({ am, ...x }) => x), [{ belag, seite: 'v', zufrieden: 7, urteil: { h: 0, t: 1 } }]);
+    assert.equal((await ruf('werte')).d.gewichte.zahl, 1);
+    const z = (await u.db.query('select antworten, vorher, vorher_name as name from rueckmeldungen')).rows[0]; assert.deepEqual(z, { antworten: f, vorher: belag + 1, name: null });
+    // Ändern ohne neuen Fragebogen behält den alten, je Seite gibt es eine
+    const a = await post({ antworten: undefined, zufrieden: 3, urteil: {} }); assert.equal(a.d.neu, false); assert.equal(a.d.tests[0].zufrieden, 3); assert.deepEqual((await u.db.query('select antworten from rueckmeldungen')).rows[0].antworten, f);
+    assert.equal((await post({ seite: 'r', vorher: belag, vorherName: 'Alt 1' })).d.gewichte.zahl, 2); assert.deepEqual((await u.db.query("select vorher, vorher_name as name from rueckmeldungen where seite = 'r'")).rows[0], { vorher: null, name: 'Alt 1' });
+  });
+  it('weist falsche Rückmeldungen ab', async () => {
+    const f = { ttr: 2 }, post = (d) => ruf('rueckmeldung', { als: 'Anna', methode: 'POST', d: { belag: belag + 2, seite: 'v', zufrieden: 7, urteil: {}, antworten: f, ...d } });
+    for (const d of [{ seite: 'x' }, { zufrieden: 11 }, { zufrieden: null }, { zufrieden: 6.5 }, { urteil: { t: 2 } }, { urteil: { q: 1 } }, { urteil: { toString: 1 } }, { antworten: undefined }, { antworten: {} }, { antworten: { ttr: 99 } }, { antworten: { ttr: [1] } }, { antworten: { stoert: 1 } }, { antworten: { stoert: [1, 1] } }, { antworten: { name: 1 } }, { antworten: [1] }]) assert.equal((await post(d)).s, 400, JSON.stringify(d));
+    for (const b of [noppe, 999999, -4]) assert.equal((await post({ belag: b })).s, 404);
+    assert.equal((await ruf('rueckmeldung', { als: 'Anna', methode: 'POST', d: { belag }, origin: 'https://boese.example' })).s, 403);
+  });
+  it('löscht eine Rückmeldung', async () => {
+    assert.equal((await ruf('rueckmeldung?belag=' + belag, { als: 'Anna', methode: 'DELETE' })).s, 400);
+    const r = await ruf(`rueckmeldung?belag=${belag}&seite=r`, { als: 'Anna', methode: 'DELETE' }); assert.equal(r.d.tests.length, 1); assert.equal(r.d.gewichte.zahl, 1);
+  });
   it('begrenzt neue Bewertungen pro Tag, Ändern geht weiter', async () => {
     const id = u.dienst.finde('zwei@example.com').id;
     await u.db.exec(`insert into bewertungen (nutzer, belag, tempo) select '${id}', id, 5 from belaege where id <> ${belag} order by id limit 39`);
@@ -102,7 +123,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   });
   it('räumt auf, wenn ein Konto im Dashboard gelöscht wird', async () => {
     const id = u.dienst.finde('anna@example.com').id; await u.ereignis('identity', 'userDeleted', { user: { id } });
-    assert.equal((await u.db.query('select count(*)::int as n from nutzer where id = $1', [id])).rows[0].n, 0);
+    for (const t of ['nutzer where id', 'rueckmeldungen where nutzer', 'bewertungen where nutzer']) assert.equal((await u.db.query(`select count(*)::int as n from ${t} = $1`, [id])).rows[0].n, 0);
   });
   it('zeigt Startwerte nur, solange die Seite verschlossen ist', async () => {
     const einer = { marke: 'Donic', name: 'BlueGrip S2', nr: '1-234', n: 15, werte: { t: 8.9, s: 9.2, k: 8.4, h: 6, o: 4.5 } };

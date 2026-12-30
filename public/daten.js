@@ -1,36 +1,14 @@
 // Register und Bewertungen vom Server, aufbereitet für alle Ansichten
-import { flach, sichere } from './basis.js';
-import { GENUG, METRIKEN } from './metriken.js';
-import { GLATT, klemm, vorbereiten } from './motor.js';
+import { sichere } from './basis.js';
+import { GENUG } from './metriken.js';
+import { GLATT, klemm, lerne, vorbereiten } from './motor.js';
+import { setze, verteile } from './werte.js';
 
 export const D = { alle: [], nachId: new Map(), bewertet: [], skala: vorbereiten([]), M: {}, basis: [], stand: null, geprueft: null, da: false };
 const hoerer = [];
 export const beiAenderung = (f) => hoerer.push(f);
 export const genug = (r) => r.n >= GENUG;
 
-// Startwerte sind die Grundlage. Sie zählen mit ihrer Zahl an Bewertungen, die Bewertungen der Mitglieder kommen
-// auf derselben Skala dazu. r.m = Zahl der Bewertungen von Mitgliedern
-const setze = (r, z) => {
-  r.z = z ?? null; r.m = z?.n ?? 0; r.n = r.m + (r.basis?.n ?? 0); r.w = {}; r.c = {};
-  for (const k in METRIKEN) {
-    const [x, c] = z?.[k] ?? [0, 0], b = r.basis?.werte[k], bn = b == null ? 0 : r.basis.n;
-    if (c + bn) { r.w[k] = (x * c + (b ?? 0) * bn) / (c + bn); r.c[k] = c + bn; }
-  }
-};
-function verteile(liste) {
-  D.alle = D.alle.filter((r) => r.id > 0);
-  for (const r of D.alle) r.basis = null;
-  const nr = new Map(D.alle.flatMap((r) => r.nr.split(', ').filter(Boolean).map((n) => [n, r]))), name = new Map(D.alle.map((r) => [flach(r.voll), r]));
-  D.basis = liste;
-  D.basis.forEach((b, i) => {
-    let r = [name.get(flach(`${b.marke} ${b.name}`)), nr.get(b.nr)].find((x) => x && !x.basis);
-    // Nicht zugelassene Beläge und zweite Varianten derselben Nummer fehlen im Register. Sie sind nur zum Vergleichen da.
-    if (!r) D.alle.push(r = { id: -1 - i, marke: b.marke, name: b.name, voll: `${b.marke} ${b.name}`, art: b.art ?? 'innen', nr: b.nr ?? '', zugelassen: b.zugelassen !== false, z: null, v: {} });
-    r.basis = b;
-  });
-  D.nachId = new Map(D.alle.map((r) => [r.id, r]));
-  for (const r of D.alle) setze(r, r.z);
-}
 // Lage der Werte auf den Vergleichsstreifen: links der kleinste, rechts der größte bewertete Belag
 function rechne() {
   D.bewertet = D.alle.filter((r) => r.n > 0);
@@ -54,7 +32,8 @@ export async function hole() {
   });
   const werte = new Map(w.werte.map((z) => [z.id, z]));
   for (const r of D.alle) r.z = werte.get(r.id) ?? null;
-  verteile(start.liste);
+  D.basis = start.liste; D.alle = verteile(D.alle, D.basis); D.nachId = new Map(D.alle.map((r) => [r.id, r]));
+  lerne(w.gewichte); // aus Rückmeldungen gelernte Gewichte, am Anfang leer
   Object.assign(D, { stand: reg.stand, geprueft: reg.geprueft, dttb: reg.dttb, da: true });
   rechne();
 }

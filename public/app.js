@@ -3,10 +3,11 @@ import { $, esc, lade, mehrzahl, monatstag, sichere, suchfeld, suchHtml, trifft,
 import { D, beiAenderung, genug, hole } from './daten.js';
 import { ARTEN, METRIKEN } from './metriken.js';
 import { zeig as klebe } from './probe.js';
-import { ERKLAERUNG, FRAGEN, GLATT, MEHR_IST_OK, MEHRERE, MIN_AUSWAHL, NAMEN, SEITIG, alleFragen, felder, kurzprofil, rangliste, staerke, wort } from './motor.js';
+import { AB_RUECKMELDUNGEN, ANDERS, ERKLAERUNG, FRAGEN, GEWICHT, GLATT, MEHR_IST_OK, MEHRERE, MIN_AUSWAHL, NAMEN, SEITIG, START, STELL, alleFragen, felder, gelerntes, kurzprofil, rangliste, rechenweg, staerke, wort } from './motor.js';
+import { SEITE, imTest, merke, test, vergiss } from './tests.js';
 
 const K_ANT = 'belagfinder-antworten', K_ALLE = 'belagfinder-alle';
-const SEITE = { v: 'Vorhand', r: 'Rückhand' }, LETZT = FRAGEN.length - 1, LAEDT = 'Die Beläge laden noch.';
+const LETZT = FRAGEN.length - 1, LAEDT = 'Die Beläge laden noch.';
 const KENNT = new Set(['belag_v', 'belag_r', 'staerke_v', 'staerke_r', ...alleFragen().flatMap(felder)]);
 const alt = lade(K_ANT);
 const ant = Object.fromEntries(Object.entries(alt?.ant ?? {}).filter(([k]) => KENNT.has(k)));
@@ -103,7 +104,7 @@ const kandidat = () => E[seite].top[Math.min(nummer[seite], E[seite].top.length 
 function malErg() {
   if (!E.v.genug) { $('erg').innerHTML = malWunsch(); klebe({ auf: $('platz-erg') }); }
   else {
-    $('erg').innerHTML = `<div class="seitenwahl" role="group" aria-label="Schlägerseite">${['v', 'r'].map((x) => `<button type="button" data-seite="${x}">${SEITE[x]}</button>`).join('')}</div><div class="kopfz" aria-hidden="true"><span>Passt am besten</span><span>Punkte</span></div><div class="kand" id="kand"></div><p class="klein stufe">${E.text}</p><p class="nurleser" role="status" id="ansage"></p><div class="detail" id="detail"></div>`;
+    $('erg').innerHTML = `${malTests()}<div class="seitenwahl" role="group" aria-label="Schlägerseite">${['v', 'r'].map((x) => `<button type="button" data-seite="${x}">${SEITE[x]}</button>`).join('')}</div><div class="kopfz" aria-hidden="true"><span>Passt am besten</span><span>Punkte</span></div><div class="kand" id="kand"></div><p class="klein stufe">${E.text}</p><p class="nurleser" role="status" id="ansage"></p><div class="detail" id="detail"></div>`;
     malSeite();
   }
   const h = ['Teste die Kandidaten, bevor du für eine ganze Saison kaufst.', 'Ändere nur eine Sache auf einmal, also Belag oder Schwammstärke. Sonst weißt du nicht, was geholfen hat.'];
@@ -131,14 +132,47 @@ function malKandidat() {
   const r = t.r, [g, x] = gruende(r, p), roz = (k) => D.skala[k](p.ziel[k]), breit = (k) => D.skala[k](.65) - D.skala[k](.5), o = OBER(r);
   $('detail').innerHTML = `<p><b>${a ? 'Gegenüber ' + esc(a.name) : 'Dafür spricht'}:</b> ${g}.</p>${x ? `<p><b>Achtung:</b> ${x}.</p>` : ''}
     <p>Nimm ihn mit ${staerke(p, r)} Schwamm.${o ? ` Die Oberfläche ist ${o}.` : ''}</p>
-    <div class="tab" style="--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${seite}"></i>${esc(r.name)}</span>${a ? `<span><i class="mk j"></i>${esc(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
+    <div class="tab" style="--sp:${a ? 3 : 2};--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${seite}"></i>${esc(r.name)}</span>${a ? `<span><i class="mk j"></i>${esc(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
     ${['f', 'k', 's', 't', 'h', 'o'].map((k) => zeile(seite + '-' + k, k, NAMEN[k], [zahl(roh(r, k)), ...(a ? [zahl(roh(a, k))] : []), `<small>${MEHR_IST_OK[k] ? 'ab' : 'um'} </small>` + zahl(roz(k))], [[seite, roh(r, k)], ...(a ? [['j', roh(a, k)]] : [])], a ? 2 : 1, [roz(k) - (MEHR_IST_OK[k] ? 0 : breit(k)), MEHR_IST_OK[k] ? 1e3 : roz(k) + breit(k)])).join('')}</div>
     <p class="klein" style="margin-top:14px">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}. Graue Striche: alle bewerteten Beläge.</p>
+    ${malRechenweg(r, p)}
     ${e.akt ? `<p>Dein ${esc(a.name)} kommt auf ${e.akt.p} Punkte.${e.top[0].p - e.akt.p < 4 ? ' Ein Wechsel bringt hier rechnerisch wenig. Ein frisches Exemplar, vielleicht mit dünnerem Schwamm, ist eine echte Alternative.' : ''}${a.zugelassen ? '' : ' Er steht nicht mehr auf der ITTF-Liste und ist im Punktspiel nicht erlaubt.'}</p>` : ''}
-    <button type="button" class="btn zwei" data-v="${seite}">Alle drei vergleichen</button>`;
+    ${malTestknopf(r)}`;
   // Beim ersten Mal klebt noch der alte Belag drauf und wird vor den Augen des Spielers gewechselt.
   if (!begruesst) { begruesst = true; klebe({ auf: $('platz-erg'), seite, belag: a, sofort: true }).then(() => setTimeout(() => ort()[0] === 'ergebnis' && E[seite].genug && klebe({ auf: $('platz-erg'), seite, belag: kandidat()?.r }), 550)); }
   else klebe({ auf: $('platz-erg'), seite, belag: r });
+}
+// ---------- Rechenweg: dieselben Zahlen, mit denen motor.js rechnet
+const zw = (x) => Math.abs(x).toFixed(2).replace('.', ','), wert = (x) => (x < 0 ? '−' : '') + zw(x), plus = (x) => (x < 0 ? '−' : '+') + zw(x);
+let wegAuf = false;
+const REGEL = {
+  bleibt: (x, n) => `Das soll so bleiben, deshalb zählt dein ${n} zu ${STELL.anteil * 100}\u00a0%: ${wert(x)}.`,
+  mindestens: (x, n) => `Hier stört dich dein ${n}, also mindestens ${wert(x)}.`, hoechstens: (x, n) => `Hier stört dich dein ${n}, also höchstens ${wert(x)}.`,
+};
+function herleitung(z, w, r, p) {
+  const { a } = z, s = p.spur[a], n = p.akt && esc(p.akt.name), st = p.spur[a].regeln, mehr = MEHR_IST_OK[a] && z.wert > p.ziel[a], roh = z.wert - p.ziel[a];
+  const teile = [`${wert(s.grund)}${s.e ? '' : ` (ein Fünftel vom Grundgewicht, weil keine Antwort dazu passt)`}`, s.zuschlag ? `${wert(s.zuschlag)} aus den Antworten` : '', ...st.map(([x]) => (x === 'bleibt' ? `${wert(STELL.bleibt)}, weil es so bleiben soll` : `${wert(STELL.stoert)}, weil es dich stört`))].filter(Boolean);
+  return `<h4>Wunsch</h4><ul class="wirk"><li><span>Start${s.start !== START[a] ? ', aus Rückmeldungen angepasst' : ''}</span><b>${wert(s.start)}</b></li>${s.antworten.map(([f, t, x]) => `<li><span><small>${f}</small>${t}</span><b>${plus(x)}</b></li>`).join('')}</ul>
+    <p>${s.antworten.length ? `Zusammen ${plus(s.d)}. Das schiebt den Wunsch auf ${wert(s.aus)}.` : 'Keine deiner Antworten ändert etwas daran.'}${st.map(([x, y]) => ' ' + REGEL[x](y, n)).join('')} Auf der Skala bis 10 sind das ${zahl(D.skala[a](p.ziel[a]))}.</p>
+    <h4>Wichtigkeit</h4><p>${teile.length > 1 || s.faktor !== 1 ? `${teile.join(' + ')}${s.faktor !== 1 ? `, mal ${wert(s.faktor)} aus Rückmeldungen` : ''} = ${wert(p.gew[a])}` : teile[0]}</p>
+    <h4>Abzug</h4><p>Der Belag liegt bei ${wert(z.wert)}, dein Wunsch bei ${wert(p.ziel[a])}. ${mehr ? `Mehr als gewünscht schadet kaum, deshalb zählt der Abstand von ${zw(roh)} nur zu ${STELL.mehr * 100}\u00a0%. ` : ''}${wert(p.gew[a])} · ${Math.abs(z.q).toFixed(3).replace('.', ',')}² = ${z.ab.toFixed(3).replace('.', ',')}. Das sind ${Math.round(w.s ? z.ab / w.s * 100 : 0)}\u00a0% des ganzen Abzugs.</p>`;
+}
+function malRechenweg(r, p) {
+  const w = rechenweg(r, p), z1 = (x) => (x < .05 ? '0' : '−' + zahl(x)), max = Math.max(...w.zeilen.map((z) => z.punkte), w.umPunkte, .1);
+  const reihe = (id, name, x, text) => { const k = 'r-' + id, auf = offen.has(k); return `<div class="ra"><button type="button" class="mn" data-e="${k}" aria-expanded="${auf}">${name}<i aria-hidden="true">?</i></button><span class="bal" style="--b:${(x / max * 100).toFixed(1)}%" aria-hidden="true"></span><span class="z">${z1(x)}</span><div class="erkl"${auf ? '' : ' hidden'}>${text}</div></div>`; };
+  return `<details class="rechnung ${seite}" id="rechnung"${wegAuf ? ' open' : ''}><summary>So entstehen die ${w.p} Punkte</summary>
+    <p>100 Punkte wären genau dein Wunsch. Jede Abweichung kostet etwas, bei wichtigen Eigenschaften mehr. Tippe eine Zeile an, dann siehst du die Rechnung.</p>
+    <div class="rw">${w.zeilen.sort((x, y) => y.punkte - x.punkte).map((z) => reihe(z.a, NAMEN[z.a], z.punkte, herleitung(z, w, r, p))).join('')}${w.um ? reihe('um', 'Umgewöhnung', w.umPunkte, `<p>Du willst dich wenig umgewöhnen. Deshalb kostet jeder Unterschied zu deinem ${esc(p.akt.name)} bei Tempo, Spin, Härte und Klebrigkeit extra, mit Stärke ${zahl(p.halten)}.</p>`) : ''}</div>
+    <p class="rs"><span>100 − ${zahl(w.abzug)} = ${zahl(100 - w.abzug)}</span><b>${w.p} Punkte</b></p>
+    <p class="klein">Punkte = 100 · (1 − √(Summe G · q² ÷ Summe G)) = 100 · (1 − √(${w.s.toFixed(3).replace('.', ',')} ÷ ${wert(w.g)})). G ist die Wichtigkeit, q der Abstand auf einer Skala von 0 bis 1. <a href="#erklaerung">Alle Regeln</a></p></details>`;
+}
+// ---------- Testen: Der Vorschlag wird festgehalten, die Rückmeldung kommt nach ein paar Trainings.
+const malTests = () => imTest().map((t) => { const r = D.nachId.get(t.id); return r ? `<p class="imtest"><span>Im Test: <b>${esc(r.name)}</b>, ${SEITE[t.seite]}</span><a href="#test/${t.id}-${t.seite}">Rückmeldung geben</a></p>` : ''; }).join('');
+function malTestknopf(r) {
+  const t = r.id > 0 && test(r.id, seite), vgl = `<button type="button" class="btn zwei" data-v="${seite}">Alle drei vergleichen</button>`;
+  if (r.id < 0) return `<div class="knoepfe">${vgl}</div>`; // steht nicht im Register, dazu lässt sich nichts speichern
+  if (!t) return `<div class="knoepfe"><button type="button" class="btn" data-test="an">Den teste ich</button>${vgl}</div><p class="klein" style="margin-top:14px">Dann merkt sich die Seite deinen Fragebogen und fragt später, wie er passt.</p>`;
+  return `<div class="knoepfe"><a class="btn" href="#test/${r.id}-${seite}">Rückmeldung geben</a>${vgl}<button type="button" class="text" data-test="aus">Doch nicht testen</button></div><p class="klein" style="margin-top:14px">Im Test seit ${monatstag(t.am)}. Spiel ihn ein paar Trainings lang, dann sag, wie er passt.</p>`;
 }
 function waehle(n) {
   const e = E[seite]; if (!e.genug || !e.top.length) return;
@@ -160,12 +194,12 @@ function malDuell() {
   if (!wahl.some(Boolean)) wahl = [E.v.top[0]?.r.id ?? da[0]?.id ?? null, E.v.akt?.r.id ?? E.v.top[1]?.r.id ?? da[1]?.id ?? null, null];
   const d = wahl.map((i) => D.nachId.get(i) ?? null), kl = ['a', 'b', 'c'], arten = d.filter(Boolean).map((r) => r.art), glatt = arten.includes('innen'), mat = arten.some((a) => a !== 'innen');
   const metr = [...GLATT.filter((k) => glatt || !'fogb'.includes(k)), ...(mat ? ['x', 'u'] : [])];
-  const W = (id, k, name, f, m) => zeile('d-' + id, k, name, d.map((r) => (r ? f(r) : '')), m && d.map((r, i) => r && [kl[i], roh(r, k)]), d[2] ? 3 : 2);
-  $('duell').style.setProperty('--zs', d.map((r) => (r ? 'var(--s)' : '0px')).join(' '));
-  $('duell').innerHTML = `<div class="slots"><p>${D.bewertet.length > 1 ? `Graue Striche: alle ${tsd(D.bewertet.length)} bewerteten Beläge` : ''}</p>${d.map((r, i) => `<div class="slot${r ? '' : ' leer'}">${r ? `<i class="mk ${kl[i]}"></i>${esc(r.marke)}<b>${esc(r.name)}</b>` : `${['Ersten', 'Zweiten', 'Dritten'][i]} Belag dazunehmen`}<select id="slot${i}" aria-label="${['Erster', 'Zweiter', 'Dritter'][i]} Belag"><option value="">kein Belag</option>${gruppen(r?.id)}</select></div>`).join('')}</div>`
+  const W = (id, k, name, f, m) => zeile('d-' + id, k, name, d.flatMap((r, i) => (r ? [`<i class="mk ${kl[i]}"></i>${f(r)}`] : [])), m && d.flatMap((r, i) => (r ? [[kl[i], roh(r, k)]] : [])), d.filter(Boolean).length);
+  $('duell').style.setProperty('--sp', Math.max(1, d.filter(Boolean).length)); $('duell').style.setProperty('--zs', d.filter(Boolean).map(() => 'var(--s)').join(' '));
+  $('duell').innerHTML = `<div class="dg">${d.map((r, i) => `<div class="slot ${kl[i]}${r ? '' : ' leer'}">${r ? `${esc(r.marke)}<b>${esc(r.name).replace(/(?<!\S)\S{1,3}-\S{1,3}(?!\S)/g, '<span class="nw">$&</span>')}</b>` : `${['Ersten', 'Zweiten', 'Dritten'][i]} Belag dazunehmen`}<select id="slot${i}" aria-label="${['Erster', 'Zweiter', 'Dritter'][i]} Belag"><option value="">kein Belag</option>${gruppen(r?.id)}</select></div>`).join('')}<p class="klein">${D.bewertet.length > 1 ? `Graue Striche: alle ${tsd(D.bewertet.length)} bewerteten Beläge` : ''}</p>`
     + (E.v.genug ? W('pv', 'p', 'Passt zur Vorhand', (r) => E.v.pkt.get(r) ?? '–') + W('pr', 'q', 'Passt zur Rückhand', (r) => E.r.pkt.get(r) ?? '–') : '')
     + metr.map((k) => W(k, k, NAMEN[k], (r) => zahl(roh(r, k)), 1)).join('') + W('n', 'n', 'Bewertungen', (r) => tsd(r.n))
-    + W('nr', 'nr', 'ITTF-Nummer', (r) => `<span class="z klein" style="padding:0">${r.zugelassen ? esc(r.nr || 'ohne') : 'entfallen'}</span>`);
+    + W('nr', 'nr', 'ITTF-Nummer', (r) => `<span class="klein">${r.zugelassen ? esc(r.nr || 'ohne') : 'entfallen'}</span>`) + '</div>';
 }
 
 // ---------- Liste
@@ -204,6 +238,11 @@ function malErklaerung() {
   malBasis();
   const alle = D.alle.filter((r) => r.id > 0), gel = alle.filter((r) => r.zugelassen), zz = (k) => tsd(gel.filter((r) => r.art === k).length), weg = alle.length - gel.length;
   $('regtext').textContent = !D.da ? (fehlt ? 'Das Register ist gerade nicht erreichbar.' : LAEDT) : `${tsd(gel.length)} zugelassene Beläge von ${new Set(gel.map((r) => r.marke)).size} Marken: ${zz('innen')} mit Noppen innen, ${zz('kurz')} mit kurzen oder mittleren Noppen, ${zz('lang')} mit langen Noppen und ${zz('anti')} Anti. ${weg ? `Dazu ${mehrzahl(weg, 'Belag, der', 'Beläge, die')} nicht mehr zugelassen ${weg === 1 ? 'ist' : 'sind'}. ` : ''}Stand der Liste: ${monatstag(D.stand)}, zuletzt geprüft am ${monatstag(D.geprueft)}. Bewertet ${D.bewertet.length === 1 ? 'ist' : 'sind'} bisher ${D.bewertet.length ? tsd(D.bewertet.length) : 'keine'}.`;
+  const g = gelerntes(), gel2 = Object.keys(g.faktor).length > 0;
+  $('gewichte').innerHTML = `<div class="gz gk${gel2 ? ' vier' : ''}"><span></span><span>Start</span><span>Gewicht</span>${gel2 ? '<span>Faktor</span>' : ''}</div>` + GLATT.map((k) => `<div class="gz${gel2 ? ' vier' : ''}"><span>${NAMEN[k]}</span><b>${wert(g.start[k] ?? START[k])}</b><b>${wert(GEWICHT[k])}</b>${gel2 ? `<b>${wert(g.faktor[k] ?? 1)}</b>` : ''}</div>`).join('');
+  $('lernstand').textContent = `Startwerte und Gewichte sind Erfahrungswerte. Wer einen Vorschlag getestet hat, sagt danach, wie gut er passt. Ab ${AB_RUECKMELDUNGEN} Rückmeldungen stellt die Seite die Zahlen jeden Montag nach, höchstens um ein Zehntel je Runde. ${g.fassung ? `Diese Fassung ist vom ${monatstag(g.am)} und beruht auf ${mehrzahl(g.zahl, 'Rückmeldung', 'Rückmeldungen')}.` : `Bisher ${g.zahl === 1 ? 'ist es eine' : g.zahl ? `sind es ${tsd(g.zahl)}` : 'gibt es keine'}.`}`;
+  let nr = 0;
+  $('wirkungen').innerHTML = alleFragen().map(([id, f, , opt]) => `<h4>${++nr}. ${f}</h4><ul class="wirk">${opt.map((o, i) => { const w = Object.entries(o[1]).map(([a, x]) => `${NAMEN[a]} ${plus(x)}`); if (id === 'stoert' && ANDERS[i]) w.push(`${NAMEN[ANDERS[i][0]]} mindestens ${zw(ANDERS[i][1])} ${ANDERS[i][1] < 0 ? 'unter' : 'über'} dem jetzigen Belag, Wichtigkeit +${STELL.stoert}`); if (id === 'bleibt') w.push(`${NAMEN[o[2]]} zu ${STELL.anteil * 100} % wie beim jetzigen Belag, Wichtigkeit +${zahl(STELL.bleibt)}`); if (id === 'umstieg' && o[2]) w.push(`Abzug für jeden Unterschied zum jetzigen Belag, Stärke ${zahl(o[2])}`); return `<li><span>${o[0]}</span><small>${w.join(', ') || 'keine Wirkung'}</small></li>`; }).join('')}</ul>`).join('');
   if (D.dttb) $('dttb').href = `https://www.tischtennis.de/fileadmin/documents/Satzungen_Ordnungen/Zulassung/${D.dttb}_LARC.pdf`;
   $('glossar').innerHTML = ['f', ...Object.keys(METRIKEN)].map((k) => { const e = ERKLAERUNG[k], q = D.M[k]; return `<div class="g"><h3>${NAMEN[k]}</h3><div><p>${e.was}</p>${q.zahl > 1 ? `<p class="mut">Hier von ${zahl(q.lo)} bis ${zahl(q.hi)}, die Mitte liegt bei ${zahl(q.mitte)}.</p>` : k === 'x' || k === 'u' ? '<p class="mut">Nur bei Noppen und Anti.</p>' : ''}</div><p><b>Hoch:</b> ${e.hoch}</p><p><b>Niedrig:</b> ${e.tief}</p></div>`; }).join('');
 }
@@ -231,11 +270,12 @@ const TABS = ['start', 'fragen', 'ergebnis', 'vergleich', 'bewerten', 'erklaerun
 const rauf = (el) => { const y = el.getBoundingClientRect().top + scrollY; if (scrollY > y) scrollTo(0, Math.max(0, y)); };
 let konto; // Anmeldung und Bewertung werden erst geladen, wenn man sie braucht
 const holeKonto = () => (konto ??= import('./konto.js').then((m) => (m.start(), m)).catch((e) => { konto = null; console.error(e); $('bewertung').innerHTML = '<p>Die Anmeldung lässt sich gerade nicht laden. Lade die Seite bitte neu.</p>'; }));
-const ort = () => { const [t, id] = location.hash.slice(1).split('/'); return [TABS.includes(t) ? t : 'start', +id || null]; };
+// #test/12-v führt zur Rückmeldung für Belag 12 auf der Vorhand, #bewerten/12 zur allgemeinen Bewertung
+const ort = () => { const [t, id = ''] = location.hash.slice(1).split('/'), [nr, s] = id.split('-'); return t === 'test' ? ['bewerten', +nr || null, s === 'r' ? 'r' : 'v'] : [TABS.includes(t) ? t : 'start', +nr || null, null]; };
 function mal() {
   const [t] = ort();
   if (t === 'start') malStart(); if (t === 'ergebnis') malErg(); if (t === 'vergleich') { malDuell(); malListe(); } if (t === 'erklaerung') malErklaerung();
-  if (t === 'bewerten') klebe({ auf: $('platz-bew'), belag: D.nachId.get(ort()[1]) ?? null });
+  if (t === 'bewerten') klebe({ auf: $('platz-bew'), seite: ort()[2] ?? 'v', belag: D.nachId.get(ort()[1]) ?? null });
 }
 const zeig = (ev) => {
   if (!ev || !document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return wechsle(ev);
@@ -243,12 +283,12 @@ const zeig = (ev) => {
   for (const x of [u.ready, u.finished]) x.catch(() => {}); // abgebrochene Übergänge sind kein Fehler
 };
 function wechsle(ev) {
-  const [t, id] = ort();
+  const [t, id, s] = ort();
   document.body.dataset.tab = t;
   for (const x of TABS) $('s-' + x).hidden = x !== t;
   document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   $('zumd').hidden = true; mal();
-  if (t === 'bewerten') holeKonto().then((m) => m?.zeig(id));
+  if (t === 'bewerten') holeKonto().then((m) => m?.zeig(id, s));
   if (ev) scrollTo(0, 0);
 }
 const geh = (n) => { schritt = n; sichere(K_ANT, { ant, schritt }); malFragen(); rechne(); rauf($('main')); $('titel').focus({ preventScroll: true }); };
@@ -272,8 +312,11 @@ $('erg').addEventListener('click', (e) => {
   const k = e.target.closest('[data-n]'), w = e.target.closest('[data-seite]');
   if (k) return waehle(+k.dataset.n);
   if (w) { if (w.dataset.seite !== seite) { seite = w.dataset.seite; malSeite(); } return; }
+  const x = e.target.dataset?.test, r = x && kandidat()?.r;
+  if (r) { if (x === 'an') merke(r.id, seite, D.nachId); else vergiss(r.id, seite); const y = scrollY; malErg(); scrollTo(0, y); $('ansage').textContent = x === 'an' ? `${r.voll} ist jetzt im Test.` : `${r.voll} ist nicht mehr im Test.`; $('detail').querySelector(x === 'an' ? 'a[href^="#test"]' : '[data-test]')?.focus({ preventScroll: true }); return; }
   const s = e.target.dataset?.v; if (!s) return; const t = E[s].top.map((x) => x.r.id), a = E[s].p.akt?.id; wahl = [t[0] ?? null, t[1] ?? null, t[2] ?? a ?? null]; location.hash = 'vergleich';
 });
+$('erg').addEventListener('toggle', (e) => { if (e.target.id === 'rechnung') wegAuf = e.target.open; }, true);
 $('platz-erg').addEventListener('click', () => waehle(nummer[seite] + 1));
 $('duell').addEventListener('change', (e) => { const i = +e.target.id.slice(4), n = +e.target.value || null, j = n ? wahl.indexOf(n) : -1; if (j >= 0 && j !== i) { if (wahl[i]) { wahl[j] = wahl[i]; wahl[i] = n; } } else wahl[i] = n; malDuell(); malListe(); $('slot' + i)?.focus(); });
 $('alleerk').onclick = () => { const b = $('alleerk'), an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); b.textContent = an ? 'Erklärungen ausblenden' : 'Metriken erklären'; for (const x of $('duell').querySelectorAll('[data-e]')) an ? offen.add(x.dataset.e) : offen.delete(x.dataset.e); malDuell(); };
@@ -300,7 +343,7 @@ beiAenderung(() => { rechne(); mal(); });
 malFragen(); rechne();
 // Links aus der Bestätigungsmail und aus „Passwort vergessen“ bringen ein Kennwort im Anker mit.
 const rueckkehr = /_token=/.test(location.hash), angemeldet = /(?:^|; )nf_jwt=/.test(document.cookie);
-if (rueckkehr) holeKonto().then(async (m) => { await m?.rueckkehr(); if (!location.hash.startsWith('#bewerten')) location.hash = 'bewerten'; });
+if (rueckkehr) holeKonto().then(async (m) => { await m?.rueckkehr(); if (!/^#(bewerten|test)\b/.test(location.hash)) location.hash = 'bewerten'; });
 else { zeig(); if (angemeldet) holeKonto(); }
 addEventListener('hashchange', zeig);
 hole().then(() => {

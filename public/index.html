@@ -77,8 +77,12 @@
 <section id="s-erklaerung" class="blatt" hidden>
  <h2>Was die Zahlen bedeuten</h2><p class="gross">Alle Metriken laufen von 0 bis 10. Moderne Beläge liegen bei Tempo, Spin und Kontrolle meist zwischen 8 und 9,5.</p><div id="glossar"></div>
  <div class="spalten">
- <div><h3>So entsteht die Empfehlung</h3><p>Jede Antwort verschiebt dein Wunschprofil und macht die betroffenen Metriken wichtiger. Die Punkte von 0 bis 100 zeigen, wie nah ein Belag an diesem Profil liegt. Die Gewichte sind Erfahrungsregeln, keine Messung.</p>
+ <div><h3>So entsteht die Empfehlung</h3><p>Jede Antwort hat feste Wirkungen auf zehn Eigenschaften. Zusammen ergeben sie dein Wunschprofil. Je mehr Antworten eine Eigenschaft betreffen, desto wichtiger wird sie.</p>
+ <p class="formel">Punkte = 100 · (1 − √(Summe G · q² ÷ Summe G))</p>
+ <p>G ist die Wichtigkeit einer Eigenschaft, q der Abstand zwischen Belag und Wunsch auf einer Skala von 0 bis 1. Unter jedem Vorschlag kannst du den ganzen Rechenweg aufklappen.</p>
  <p>Vorgeschlagen werden nur zugelassene Beläge mit Noppen innen und mehr als 5 Bewertungen. Je weniger Bewertungen ein Belag hat, desto vorsichtiger rechnet die Seite mit seinen Werten. Angezeigt wird immer der echte Durchschnitt.</p></div>
+ <div><h3>Startwerte und Gewichte</h3><p id="lernstand"></p><div id="gewichte"></div>
+ <details class="rechnung"><summary>Alle Fragen und ihre Wirkungen</summary><p>Plus schiebt den Wunsch nach oben, minus nach unten. 0,05 ist wenig, 0,30 ist viel.</p><div id="wirkungen"></div></details></div>
  <div><h3>Woher die Werte kommen</h3><p id="basistext" hidden></p><p>Bewerten kann, wer sich hier angemeldet und seine Mail-Adresse bestätigt hat. Jedes Konto bewertet jeden Belag einmal und kann das später ändern oder löschen. Zu sehen ist nur der Durchschnitt, nie wer was vergeben hat.</p>
  <p>Die Liste zeigt zuerst nur Beläge mit mehr als 5 Bewertungen, weil einzelne Meinungen wenig aussagen. Den Rest blendest du mit dem Schalter ein.</p></div>
  <div><h3>Welche Beläge im Register stehen</h3><p id="regtext"></p>

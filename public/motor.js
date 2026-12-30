@@ -9,11 +9,28 @@ export const ERKLAERUNG = {
 // Metriken, die für Beläge mit Noppen innen gelten
 export const GLATT = ['f', 'k', 's', 't', 'h', 'o', 'g', 'b', 'w', 'd'];
 
-// Mitte und Wichtigkeit ohne jede Antwort
-const BASIS = { t: .5, s: .6, k: .6, f: .5, h: .5, o: .22, g: .6, w: .5, b: .5, d: .5 };
-const GEWICHT = { t: 1, s: 1, k: 1, f: 1, h: .6, o: .6, g: .35, w: .15, b: .25, d: .1 };
+// Start: Wunsch ohne jede Antwort, von 0 bis 1. Gewicht: Wichtigkeit, bevor Antworten dazukommen.
+export const START = { t: .5, s: .6, k: .6, f: .5, h: .5, o: .22, g: .6, w: .5, b: .5, d: .5 };
+export const GEWICHT = { t: 1, s: 1, k: 1, f: 1, h: .6, o: .6, g: .35, w: .15, b: .25, d: .1 };
 export const MEHR_IST_OK = { k: 1, f: 1, g: 1, d: 1 };
 export const klemm = (x) => Math.max(0, Math.min(1, x));
+// Alle übrigen Zahlen der Formel. Jede steht auch auf der Seite „Infos“ und im Rechenweg unter dem Vorschlag.
+export const STELL = {
+  still: .2, // so viel vom Grundgewicht zählt, wenn keine Antwort die Eigenschaft betrifft
+  zuschlag: 1.6, grenze: 1.4, selten: 1.2, // Wichtigkeit je Punkt Wirkung, Obergrenze, Faktor für Gewicht und Haltbarkeit
+  weite: .45, steil: 1.1, // wie weit und wie schnell Antworten den Wunsch vom Start wegschieben
+  bleibt: 1.5, anteil: .75, // „soll so bleiben“: Zuschlag und Anteil des alten Belags am Wunsch
+  stoert: 3, // „stört mich“: Zuschlag
+  umstieg: .5, // Anteil der Umgewöhnung an der Summe der Gewichte
+  mehr: .15, // mehr als gewünscht zählt bei MEHR_IST_OK nur so viel
+};
+// Was am alten Belag stört, soll der neue sicher anders machen. Antwort -> Eigenschaft und Mindestabstand
+export const ANDERS = { 0: ['f', .1], 1: ['t', .15], 2: ['t', -.15], 3: ['s', .12], 4: ['o', -.2], 5: ['h', -.15], 6: ['h', .15] };
+
+// Aus Rückmeldungen gelernt: Faktoren auf die Wichtigkeit und verschobene Startwerte. Ohne Rückmeldungen ist beides leer.
+let gelernt = { fassung: 0, faktor: {}, start: {}, zahl: 0, am: null };
+export const lerne = (g) => { gelernt = { fassung: 0, faktor: {}, start: {}, zahl: 0, am: null, ...g }; };
+export const gelerntes = () => gelernt;
 
 // Bereich: [Kurzname, Titel, Fragen]. Frage: [id, Text, Typ, Antworten, Zusatz]. Antwort: [Text, Wirkung]
 // Typ: k Skala, e eine Antwort, x mehrere Antworten, s eine Antwort je Seite, m mehrere Antworten je Seite
@@ -21,27 +38,27 @@ export const klemm = (x) => Math.max(0, Math.min(1, x));
 export const SEITIG = { s: 1, m: 1 }, MEHRERE = { x: 1, m: 1 };
 export const FRAGEN = [
 ['Training','Du und dein Training',[
- ['ttr','Welche Spielstärke hast du ungefähr?','k',[['unter 1000',{f:.3,k:.25,t:-.3,h:-.2,o:-.1}],['ab 1000',{f:.2,k:.15,t:-.15,h:-.1}],['ab 1200',{f:.1,k:.1,t:-.05}],['ab 1400',{t:.05,s:.05}],['ab 1600',{t:.12,s:.1,h:.1}],['ab 1800',{t:.2,s:.15,h:.2,f:-.1}]],'TTR oder LivePZ'],
- ['training','Wie oft trainierst du pro Woche?','k',[['nicht jede Woche',{f:.25,h:-.15,o:-.08}],['1-mal',{f:.12,h:-.06}],['2-mal',{}],['3-mal und öfter',{t:.08,h:.1,s:.05}]]],
- ['ziel','Was willst du in der nächsten Saison vor allem?','e',[['sicherer werden, weniger Geschenke',{f:.25,k:.2}],['mehr Druck und direkte Punkte',{t:.25,s:.1}],['mehr Schnitt und Variation',{s:.25,g:.1}],['Technik umstellen oder verbessern',{f:.15,k:.15,g:.1}]]]]],
+ ['ttr','Welche Spielstärke hast du ungefähr?','k',[['unter 1000',{f:.3,k:.25,t:-.3,h:-.2,o:-.1}],['ab 1000',{f:.2,k:.15,t:-.15,h:-.1}],['ab 1200',{f:.1,k:.1,t:-.05}],['ab 1400',{t:.05,s:.05}],['ab 1600',{t:.12,s:.1,h:.1,f:-.05}],['ab 1800',{t:.2,s:.15,h:.2,f:-.1}]],'TTR oder LivePZ'],
+ ['training','Wie oft trainierst du pro Woche?','k',[['nicht jede Woche',{f:.25,h:-.15,o:-.08}],['1-mal',{f:.12,h:-.06}],['2-mal',{}],['3-mal und öfter',{t:.08,h:.1,s:.05,f:-.06}]]],
+ ['ziel','Was willst du in der nächsten Saison vor allem?','e',[['sicherer werden, weniger Geschenke',{f:.25,k:.2}],['mehr Druck und direkte Punkte',{t:.25,s:.1,f:-.12}],['mehr Schnitt und Variation',{s:.25,g:.1,f:-.06}],['Technik umstellen oder verbessern',{f:.15,k:.15,g:.1}]]]]],
 ['Beinarbeit','Beinarbeit und Stellung',[
- ['beine','Wie gut stehst du zum Ball?','e',[['oft falsch, dann schlage ich nur mit dem Arm',{f:.28,k:.15,h:-.15}],['seitlich gut, vor und zurück zu langsam',{f:.14,b:.1}],['meistens rechtzeitig',{}],['fast immer richtig',{t:.12,h:.12}]]],
+ ['beine','Wie gut stehst du zum Ball?','e',[['oft falsch, dann schlage ich nur mit dem Arm',{f:.28,k:.15,h:-.15}],['seitlich gut, vor und zurück zu langsam',{f:.14,b:.1}],['meistens rechtzeitig',{}],['fast immer richtig',{t:.12,h:.12,f:-.15}]]],
  ['abstand','Wo spielst du die meisten Ballwechsel?','k',[['direkt am Tisch',{t:-.1,k:.12,o:.06}],['1 bis 2 Schritte dahinter',{}],['Halbdistanz',{t:.2,b:.12}],['weit hinten',{t:.28,b:.2}]]],
- ['zurueck','Was passiert, wenn du in die weite Ecke musst?','e',[['der Ball geht oft ins Aus oder ins Netz',{f:.2}],['ich bringe ihn passiv zurück',{k:.12,g:.05}],['ich ziehe auch aus der Bewegung',{s:.08,t:.08}]]]]],
+ ['zurueck','Was passiert, wenn du in die weite Ecke musst?','e',[['der Ball geht oft ins Aus oder ins Netz',{f:.2}],['ich bringe ihn passiv zurück',{k:.12,g:.05}],['ich ziehe auch aus der Bewegung',{s:.08,t:.08,f:-.1}]]]]],
 ['Schläge','Schläge und Fehler',[
- ['schlag','Womit machst du die meisten Punkte?','s',[['Topspin mit viel Schnitt',{s:.28,b:.08}],['schneller, harter Topspin',{t:.22,s:.1,h:.1}],['Schuss oder Konter',{t:.2,s:-.18,o:-.12,b:-.12}],['Block und Platzierung',{k:.22,t:-.05,s:-.08}],['sicher im Spiel halten',{f:.25,k:.2,t:-.18}]]],
- ['armzug','Wie sieht dein Armzug aus?','s',[['kurz und eher langsam',{h:-.3,f:.1,o:-.1}],['mittel',{}],['lang und schnell',{h:.22,t:.05,o:.05}]]],
- ['eroeffnung','Wie läuft deine Eröffnung gegen Unterschnitt?','s',[['sicher und mit Schnitt',{s:.08}],['geht oft ins Netz',{b:.28,s:.12,f:.12,h:-.08}],['geht oft zu lang',{t:-.22,b:-.12,f:.12}],['ich schupfe lieber',{k:.15,f:.08}]]],
- ['gegen','Was machst du gegen einen harten Topspin?','s',[['Gegentopspin',{s:.1,h:.14,t:.05}],['aktiver Block',{k:.1,h:.05}],['passiver Block',{k:.2,o:-.12,t:-.1}],['ich weiche zurück',{t:.12,b:.1}]]],
+ ['schlag','Womit machst du die meisten Punkte?','s',[['Topspin mit viel Schnitt',{s:.28,b:.08}],['schneller, harter Topspin',{t:.22,s:.1,h:.1,f:-.12}],['Schuss oder Konter',{t:.2,s:-.18,o:-.12,b:-.12,f:-.08}],['Block und Platzierung',{k:.22,t:-.05,s:-.08}],['sicher im Spiel halten',{f:.25,k:.2,t:-.18}]]],
+ ['armzug','Wie sieht dein Armzug aus?','s',[['kurz und eher langsam',{h:-.3,f:.1,o:-.1}],['mittel',{}],['lang und schnell',{h:.22,t:.05,o:.05,f:-.08}]]],
+ ['eroeffnung','Wie läuft deine Eröffnung gegen Unterschnitt?','s',[['sicher und mit Schnitt',{s:.08,f:-.1}],['geht oft ins Netz',{b:.28,s:.12,f:.12,h:-.08}],['geht oft zu lang',{t:-.22,b:-.12,f:.12}],['ich schupfe lieber',{k:.15,f:.08}]]],
+ ['gegen','Was machst du gegen einen harten Topspin?','s',[['Gegentopspin',{s:.1,h:.14,t:.05,f:-.08}],['aktiver Block',{k:.1,h:.05}],['passiver Block',{k:.2,o:-.12,t:-.1}],['ich weiche zurück',{t:.12,b:.1}]]],
  ['fehler','Welcher Fehler kommt am häufigsten vor?','s',[['Ball geht ins Netz',{b:.2,t:.05,f:.1}],['Ball geht zu lang',{t:-.25,k:.12,f:.12}],['Ball springt beim Block weg',{t:-.2,o:-.15,k:.2}],['Ball rutscht ohne Schnitt durch',{s:.18,h:-.12,f:.08}],['keine klare Tendenz',{f:.08}]]],
- ['druck','Was passiert, wenn du zu spät dran bist?','s',[['ich treffe unsauber und mache Fehler',{f:.3,h:-.12}],['ich blocke ihn irgendwie zurück',{k:.12}],['ich spiele trotzdem aktiv',{t:.05}]]]]],
+ ['druck','Was passiert, wenn du zu spät dran bist?','s',[['ich treffe unsauber und mache Fehler',{f:.3,h:-.12}],['ich blocke ihn irgendwie zurück',{k:.12}],['ich spiele trotzdem aktiv',{t:.05,f:-.15}]]]]],
 ['Annahme','Aufschlag, Annahme und Gegner',[
  ['auf','Wie wichtig sind dir Punkte direkt mit dem Aufschlag?','e',[['sehr wichtig, ich lebe vom Schnitt',{s:.22,o:.14}],['er bereitet den nächsten Ball vor',{s:.08}],['er soll nur sicher kommen',{k:.08}]]],
- ['rueck','Wie nimmst du kurze Aufschläge an?','s',[['kurz ablegen',{k:.15,t:-.12,o:.08}],['langer Schupf',{s:.06,k:.05}],['Flip oder Banane',{s:.12,h:-.06,g:.05}],['da mache ich viele Fehler',{f:.15,o:-.18,k:.15,t:-.08}]]],
- ['fremd','Wie kommst du mit starkem Schnitt des Gegners klar?','s',[['schlecht, da mache ich Fehler',{o:-.28,s:-.1,f:.15,k:.1}],['meistens gut',{}],['gut, ich nutze ihn aus',{s:.1,o:.08}]]],
+ ['rueck','Wie nimmst du kurze Aufschläge an?','s',[['kurz ablegen',{k:.15,t:-.12,o:.08}],['langer Schupf',{s:.06,k:.05}],['Flip oder Banane',{s:.12,h:-.06,g:.05,f:-.05}],['da mache ich viele Fehler',{f:.15,o:-.18,k:.15,t:-.08}]]],
+ ['fremd','Wie kommst du mit starkem Schnitt des Gegners klar?','s',[['schlecht, da mache ich Fehler',{o:-.28,s:-.1,f:.15,k:.1}],['meistens gut',{}],['gut, ich nutze ihn aus',{s:.1,o:.08,f:-.06}]]],
  ['gegner','Gegen wen tust du dich schwer?','x',[['lange Noppen oder Anti',{f:.12,k:.12,g:.1}],['Abwehrspieler',{f:.12,b:.1,s:.05}],['harte Angreifer',{k:.15,f:.05,t:-.08}]],'Mehrere möglich, auch keine']]],
 ['Material','Dein Material',[
- ['holz','Wie schnell ist dein Holz?','k',[['ALL oder DEF',{t:.14}],['OFF-',{}],['OFF',{t:-.1,f:.05}],['OFF+ oder Carbon',{t:-.2,f:.08,h:-.08}]]],
+ ['holz','Wie schnell ist dein Holz?','k',[['ALL oder DEF',{t:.14,f:-.05}],['OFF-',{}],['OFF',{t:-.1,f:.05}],['OFF+ oder Carbon',{t:-.2,f:.08,h:-.08}]]],
  ['stoert','Was stört dich an deinem Belag?','m',[['verzeiht zu wenig',{f:.45,k:.15,o:-.12}],['zu langsam',{t:.35}],['zu schnell',{t:-.35}],['zu wenig Schnitt',{s:.35}],['zu empfindlich gegen fremden Schnitt',{o:-.35}],['zu hart',{h:-.35}],['zu weich',{h:.35}],['zu schnell abgespielt',{d:.4}],['nichts, er ist nur alt',{}]],'Mehrere möglich'],
  ['bleibt','Was soll so bleiben, wie es ist?','m',[['Tempo',{},'t'],['Schnitt',{},'s'],['Gefühl und Härte',{},'h'],['Oberfläche',{},'o']],'Mehrere möglich'],
  ['umstieg','Wie viel Umgewöhnung ist okay?','k',[['möglichst wenig',{},.9],['ein paar Trainings',{},.4],['völlig offen',{},0]]],
@@ -49,6 +66,22 @@ export const FRAGEN = [
 ];
 export const alleFragen = () => FRAGEN.flatMap((b) => b[2]);
 export const felder = ([id, , typ]) => (SEITIG[typ] ? [id + '_v', id + '_r'] : [id]);
+
+// Eine Rückmeldung speichert die Antworten nur für die getestete Seite, ohne den Zusatz _v oder _r.
+export const nurSeite = (ant, seite) => Object.fromEntries(alleFragen().flatMap(([id, , typ]) => { const w = ant[SEITIG[typ] ? id + '_' + seite : id]; return w == null ? [] : [[id, w]]; }));
+export const alsSeite = (a, seite = 'v') => Object.fromEntries(alleFragen().filter(([id]) => a[id] != null).map(([id, , typ]) => [SEITIG[typ] ? id + '_' + seite : id, a[id]]));
+export function gueltig(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a) || !Object.keys(a).length) return false;
+  const fragen = new Map(alleFragen().map((f) => [f[0], f]));
+  return Object.entries(a).every(([id, w]) => {
+    const [, , typ, opt] = fragen.get(id) ?? [], ok = (i) => Number.isInteger(i) && i >= 0 && i < opt.length;
+    return !!opt && (MEHRERE[typ] ? Array.isArray(w) && w.length > 0 && new Set(w).size === w.length && w.every(ok) : ok(w));
+  });
+}
+// Eigenschaften, nach denen die Rückmeldung fragt: [zu wenig, zu viel]. Bei Kontrolle und Verzeiht Fehler ist mehr selten ein Mangel.
+export const URTEILE = { t: ['zu langsam', 'zu schnell'], s: ['zu wenig', 'zu viel'], k: ['zu wenig', 'mehr als nötig'], f: ['zu wenig', 'mehr als nötig'], h: ['zu weich', 'zu hart'], o: ['zu wenig', 'zu klebrig'], b: ['zu flach', 'zu hoch'] };
+// Ab so vielen Rückmeldungen stellt die Seite ihre Gewichte nach.
+export const AB_RUECKMELDUNGEN = 30;
 
 // Tempo, Spin und Kontrolle: Nutzer vergeben fast nur hohe Zahlen, deshalb zählt der Abstand zum Durchschnitt aller Beläge.
 // Bis genug Beläge bewertet sind, stützt eine angenommene Mitte und Streuung die Rechnung.
@@ -85,59 +118,67 @@ export function vorbereiten(liste) {
   return skala;
 }
 
-// akt = der Belag, den der Spieler auf dieser Seite gerade spielt, falls er Werte hat
-export function profil(ant, seite, akt) {
-  const d = {}, e = {}, fix = [];
+// akt = der Belag, den der Spieler auf dieser Seite gerade spielt, falls er Werte hat. g = Gelerntes.
+// spur hält je Eigenschaft fest, wie Wunsch und Wichtigkeit entstehen. Daraus baut die Seite den Rechenweg.
+export function profil(ant, seite, akt, g = gelernt) {
+  const spur = {}, ziel = {}, gew = {}, betont = {}, bleibt = [];
   let halten = 0;
-  for (const a in BASIS) d[a] = e[a] = 0;
-  for (const [id, , typ, opt] of alleFragen()) {
+  for (const a in START) spur[a] = { start: g.start[a] ?? START[a], faktor: g.faktor[a] ?? 1, antworten: [], regeln: [], d: 0, e: 0, extra: 0 };
+  for (const [id, text, typ, opt] of alleFragen()) {
     const w = ant[SEITIG[typ] ? id + '_' + seite : id];
     if (w == null) continue;
     for (const i of [].concat(w)) {
       const o = opt[i];
       if (!o) continue;
-      for (const a in o[1]) { d[a] += o[1][a]; e[a] += Math.abs(o[1][a]); }
+      for (const a in o[1]) { const z = spur[a]; z.antworten.push([text, o[0], o[1][a]]); z.d += o[1][a]; z.e += Math.abs(o[1][a]); }
       if (id === 'umstieg') halten = o[2];
-      if (id === 'bleibt') fix.push(o[2]);
+      if (id === 'bleibt') bleibt.push(o[2]);
     }
   }
-  const ziel = {}, gew = {}, betont = {};
-  for (const a in BASIS) {
-    ziel[a] = klemm(BASIS[a] + .45 * Math.tanh(d[a] * 1.1));
-    gew[a] = GEWICHT[a] + 1.6 * Math.min(e[a], 1.4) * (a === 'w' || a === 'd' ? 1.2 : 1);
-    betont[a] = Math.abs(ziel[a] - BASIS[a]) * gew[a];
+  for (const a in START) {
+    const z = spur[a];
+    z.grund = GEWICHT[a] * (z.e ? 1 : STELL.still);
+    z.zuschlag = STELL.zuschlag * Math.min(z.e, STELL.grenze) * (a === 'w' || a === 'd' ? STELL.selten : 1);
+    ziel[a] = z.aus = klemm(z.start + STELL.weite * Math.tanh(z.d * STELL.steil));
+    betont[a] = Math.abs(z.aus - z.start) * (z.grund + z.zuschlag);
   }
   if (akt) {
-    for (const a of fix) if (akt.v[a] != null) { ziel[a] = .25 * ziel[a] + .75 * akt.v[a]; gew[a] += 1.5; }
-    // Was am alten Belag stört, soll der neue sicher anders machen.
-    const MIN = { 0: ['f', .1], 1: ['t', .15], 2: ['t', -.15], 3: ['s', .12], 4: ['o', -.2], 5: ['h', -.15], 6: ['h', .15] };
+    for (const a of bleibt) if (akt.v[a] != null) { ziel[a] = (1 - STELL.anteil) * ziel[a] + STELL.anteil * akt.v[a]; spur[a].extra += STELL.bleibt; spur[a].regeln.push(['bleibt', ziel[a]]); }
     for (const i of [].concat(ant['stoert_' + seite] ?? [])) {
-      const [a, q] = MIN[i] ?? [];
+      const [a, q] = ANDERS[i] ?? [];
       if (!a || akt.v[a] == null) continue;
       const x = klemm(akt.v[a] + q);
       ziel[a] = q > 0 ? Math.max(ziel[a], x) : Math.min(ziel[a], x);
-      gew[a] += 1;
+      spur[a].extra += STELL.stoert; spur[a].regeln.push([q > 0 ? 'mindestens' : 'hoechstens', x]);
     }
   }
-  return { ziel, gew, betont, akt, halten };
+  for (const a in START) gew[a] = (spur[a].grund + spur[a].zuschlag + spur[a].extra) * spur[a].faktor;
+  return { ziel, gew, betont, spur, akt, halten };
 }
 
-export function punkte(r, p) {
-  let s = 0, g = 0;
+// Der ganze Weg vom Wunschprofil zu den Punkten. Der Abzug verteilt sich auf die Eigenschaften nach ihrem Anteil.
+export function rechenweg(r, p) {
+  const zeilen = [];
+  let s = 0, g = 0, um = 0;
   for (const a in p.ziel) {
-    const x = r.v[a];
-    if (x == null) continue;
-    let q = x - p.ziel[a];
-    if (MEHR_IST_OK[a] && q > 0) q *= .15;
-    s += p.gew[a] * q * q; g += p.gew[a];
+    const wert = r.v[a];
+    if (wert == null) continue;
+    let q = wert - p.ziel[a];
+    if (MEHR_IST_OK[a] && q > 0) q *= STELL.mehr;
+    const ab = p.gew[a] * q * q;
+    s += ab; g += p.gew[a]; zeilen.push({ a, wert, q, ab });
   }
   if (p.akt && p.halten) for (const a of ['t', 's', 'h', 'o']) {
     if (p.akt.v[a] == null) continue;
     const q = (r.v[a] ?? p.akt.v[a]) - p.akt.v[a];
-    s += p.halten * q * q; g += p.halten * .5;
+    um += p.halten * q * q; g += p.halten * STELL.umstieg;
   }
-  return Math.round(100 * (1 - Math.sqrt(s / g)));
+  s += um;
+  const abzug = 100 * Math.sqrt(s / g), teil = (x) => (s ? abzug * x / s : 0);
+  for (const z of zeilen) z.punkte = teil(z.ab);
+  return { zeilen, um, umPunkte: teil(um), s, g, abzug, p: Math.round(100 - abzug) };
 }
+export const punkte = (r, p) => rechenweg(r, p).p;
 
 // So viele Beläge mit genug Bewertungen braucht es mindestens für einen Vorschlag
 export const MIN_AUSWAHL = 5;

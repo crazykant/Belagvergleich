@@ -73,7 +73,7 @@ export class Anmeldedienst {
 
 // Baut eine Funktion wie Netlify zu einer Datei und lädt sie.
 async function lade(name) {
-  const ziel = `${WURZEL}.netlify/test/${name}-${process.pid}.mjs`; // eigener Name je Prozess, falls zwei Testserver zugleich bauen
+  const ziel = `${WURZEL}.netlify/test/${name.replace(/\W+/g, '_')}-${process.pid}.mjs`; // eigener Name je Prozess, falls zwei Testserver zugleich bauen
   mkdirSync(`${WURZEL}.netlify/test`, { recursive: true });
   await build({ entryPoints: [`${WURZEL}netlify/functions/${name}.mts`], bundle: true, packages: 'external', platform: 'node', format: 'esm', outfile: ziel, logLevel: 'error' });
   return import(pathToFileURL(ziel) + '?' + Date.now());

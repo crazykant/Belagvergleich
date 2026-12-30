@@ -1,10 +1,11 @@
-import { inflateRawSync } from 'node:zlib'
 import type { Config, Context } from '@netlify/functions'
 import { admin, verifyRequestOrigin } from '@netlify/identity'
 import { purgeCache } from '@netlify/cache'
 import { sql } from '../lib/db.mts'
 import { anlegen, konto, nameFrei, nameGueltig, type Konto } from '../lib/konto.mts'
+import { gewichte, startwerte, werte } from '../lib/werte.mts'
 import { ARTEN, METRIKEN, bogenFuer } from '../../public/metriken.js'
+import { URTEILE, gueltig } from '../../public/motor.js'
 
 type Kuerzel = keyof typeof METRIKEN
 type Zeile = Record<string, any>
@@ -32,28 +33,6 @@ const oeffentlich = (daten: unknown, marke: string, frist: number) =>
 const leeren = (context: Context, marke: string) =>
   context.waitUntil(purgeCache({ tags: [marke] }).catch((e) => console.error('Zwischenspeicher nicht geleert:', e)))
 
-const rund = (z: Zeile) => {
-  const aus: Zeile = { id: z.id, n: z.n }
-  for (const [k, { feld }] of Object.entries(METRIKEN)) if (z[feld] != null) aus[k] = [z[feld], z[`${feld}_n`]]
-  return aus
-}
-
-// Durchschnitt und Zahl der Angaben je Metrik, für einen Belag oder für alle
-const werte = async (belag: number | null = null) =>
-  (await sql`select belag as id, count(*)::int as n,
-    round(avg(tempo), 2)::float8 as tempo, count(tempo)::int as tempo_n,
-    round(avg(spin), 2)::float8 as spin, count(spin)::int as spin_n,
-    round(avg(kontrolle), 2)::float8 as kontrolle, count(kontrolle)::int as kontrolle_n,
-    round(avg(stoerung), 2)::float8 as stoerung, count(stoerung)::int as stoerung_n,
-    round(avg(umkehr), 2)::float8 as umkehr, count(umkehr)::int as umkehr_n,
-    round(avg(haerte), 2)::float8 as haerte, count(haerte)::int as haerte_n,
-    round(avg(klebrig), 2)::float8 as klebrig, count(klebrig)::int as klebrig_n,
-    round(avg(abstufung), 2)::float8 as abstufung, count(abstufung)::int as abstufung_n,
-    round(avg(bogen), 2)::float8 as bogen, count(bogen)::int as bogen_n,
-    round(avg(gewicht), 2)::float8 as gewicht, count(gewicht)::int as gewicht_n,
-    round(avg(haltbar), 2)::float8 as haltbar, count(haltbar)::int as haltbar_n
-    from bewertungen where ${belag}::int is null or belag = ${belag}::int group by belag order by belag`).map(rund)
-
 async function register() {
   const [zeilen, stand] = await Promise.all([
     sql`select id, marke, name, art, art_vorlaeufig as vorl, array_to_string(nr, ', ') as nr, zugelassen from belaege order by lower(marke), lower(name), id`,
@@ -66,8 +45,7 @@ async function register() {
   return { ...stand[0], arten, marken, belaege: zeilen.map((z) => [z.id, nummer.get(z.marke), z.name, arten.indexOf(z.art), z.nr, (z.zugelassen ? 0 : 1) + (z.vorl ? 2 : 0)]) }
 }
 
-// Startwerte stehen gepackt in der Umgebungsvariable STARTWERTE, nie im Code. Sie dürfen nicht veröffentlicht werden. Deshalb gibt es sie nur,
-// solange die ganze Seite hinter der Anmeldung bei Netlify liegt. Wird sie öffentlich, ist die Liste von selbst leer.
+// Die Startwerte dürfen nicht veröffentlicht werden. Deshalb gibt es sie nur, solange die ganze Seite hinter der Anmeldung bei Netlify liegt. Wird sie öffentlich, ist die Liste von selbst leer.
 let probe = { bis: 0, zu: false }
 async function verschlossen(context: Context): Promise<boolean> {
   if (context.user) return true
@@ -84,13 +62,7 @@ async function verschlossen(context: Context): Promise<boolean> {
   return probe.zu
 }
 
-async function basis(context: Context) {
-  const gepackt = Netlify.env.get('STARTWERTE')
-  if (!gepackt || !(await verschlossen(context))) return { liste: [] }
-  const zeilen: [string, string, string, number, number, (number | null)[]][] = JSON.parse(inflateRawSync(Buffer.from(gepackt, 'base64')).toString())
-  const k = ['t', 's', 'k', 'h', 'o', 'g', 'b', 'w', 'd']
-  return { liste: zeilen.map(([marke, name, nr, n, zugelassen, w]) => ({ marke, name, nr, n, art: 'innen', zugelassen: !!zugelassen, werte: Object.fromEntries(w.flatMap((x, i) => (x == null ? [] : [[k[i], x / 10]]))) })) }
-}
+const basis = async (context: Context) => ({ liste: Netlify.env.has('STARTWERTE') && (await verschlossen(context)) ? startwerte() : [] })
 
 async function angemeldet(): Promise<Konto> {
   const k = await konto()
@@ -109,6 +81,9 @@ const meine = async (id: string) =>
   (await sql`select belag, tempo, spin, kontrolle, stoerung, umkehr, haerte, klebrig, abstufung, bogen, gewicht, haltbar, geaendert::date::text as am from bewertungen where nutzer = ${id} order by geaendert desc`).map((z) => ({
     belag: z.belag, am: z.am, werte: Object.fromEntries(Object.entries(METRIKEN).filter(([, m]) => z[m.feld] != null).map(([k, m]) => [k, z[m.feld]])),
   }))
+
+const tests = async (id: string) =>
+  (await sql`select belag, seite, zufrieden, urteil::text as urteil, geaendert::date::text as am from rueckmeldungen where nutzer = ${id} order by geaendert desc`).map((z) => ({ ...z, urteil: JSON.parse(z.urteil) }))
 
 async function lies(req: Request): Promise<Zeile> {
   const text = await req.text()
@@ -151,7 +126,40 @@ async function zurueckziehen(url: URL, context: Context) {
   return privat({ belag, werte: (await werte(belag))[0] ?? null, meine: await meine(k.id) })
 }
 
-const ich = async (k: Konto) => privat(k.name ? { name: k.name, mail: k.mail, meine: await meine(k.id) } : { name: null, mail: k.mail, wunsch: k.wunsch, meine: [] })
+// Rückmeldung nach dem Testen: wie zufrieden, was zu viel oder zu wenig war, und der Fragebogen, aus dem der Vorschlag kam.
+async function rueckmelden(req: Request, context: Context) {
+  const k = await mitName(), d = await lies(req), belag = Number(d.belag), seite = d.seite, zufrieden = d.zufrieden, urteil: Record<string, number> = {}
+  const art = async (id: number) => (Number.isInteger(id) && id > 0 && id < 2 ** 31 ? (await sql`select art from belaege where id = ${id}`)[0]?.art : null)
+  if ((await art(belag)) !== 'innen') throw new Fehler(404, 'Für diesen Belag gibt es keine Rückmeldung.')
+  if (seite !== 'v' && seite !== 'r') throw new Fehler(400, 'Es fehlt die Schlägerseite.')
+  if (!Number.isInteger(zufrieden) || zufrieden < 0 || zufrieden > 10) throw new Fehler(400, 'Sag noch, wie zufrieden du bist, von 0 bis 10.')
+  for (const [a, u] of Object.entries(d.urteil ?? {})) {
+    if (!Object.hasOwn(URTEILE, a) || ![-1, 0, 1].includes(u as number)) throw new Fehler(400, 'Eine Angabe zur Rückmeldung passt nicht.')
+    urteil[a] = u as number
+  }
+  const [stand] = await sql`select count(*) filter (where erstellt > now() - interval '1 day')::int as heute, coalesce(bool_or(belag = ${belag} and seite = ${seite}), false) as schon from rueckmeldungen where nutzer = ${k.id}`
+  if (stand.schon && d.antworten == null) await sql`update rueckmeldungen set zufrieden = ${zufrieden}, urteil = ${JSON.stringify(urteil)}::jsonb, geaendert = now() where nutzer = ${k.id} and belag = ${belag} and seite = ${seite}`
+  else {
+    if (!gueltig(d.antworten)) throw new Fehler(400, 'Zu dieser Rückmeldung fehlt der Fragebogen. Füll ihn aus und versuch es noch einmal.')
+    if (!stand.schon && stand.heute >= NEU_PRO_TAG) throw new Fehler(429, `Mehr als ${NEU_PRO_TAG} Rückmeldungen am Tag gehen nicht. Mach morgen weiter.`)
+    const vorher = Number(d.vorher) !== belag && (await art(Number(d.vorher))) ? Number(d.vorher) : null, name = vorher == null && typeof d.vorherName === 'string' ? d.vorherName.slice(0, 80) : null
+    await sql`insert into rueckmeldungen (nutzer, belag, seite, zufrieden, urteil, antworten, vorher, vorher_name)
+      values (${k.id}, ${belag}, ${seite}, ${zufrieden}, ${JSON.stringify(urteil)}::jsonb, ${JSON.stringify(d.antworten)}::jsonb, ${vorher}, ${name})
+      on conflict (nutzer, belag, seite) do update set zufrieden = excluded.zufrieden, urteil = excluded.urteil, antworten = excluded.antworten, vorher = excluded.vorher, vorher_name = excluded.vorher_name, geaendert = now()`
+  }
+  leeren(context, 'werte')
+  return privat({ neu: !stand.schon, tests: await tests(k.id), gewichte: await gewichte() })
+}
+
+async function rueckmeldungLoeschen(url: URL, context: Context) {
+  const k = await angemeldet(), belag = Number(url.searchParams.get('belag')), seite = url.searchParams.get('seite')
+  if (!Number.isInteger(belag) || belag < 1 || belag >= 2 ** 31 || (seite !== 'v' && seite !== 'r')) throw new Fehler(400, 'Es fehlt der Belag oder die Seite.')
+  await sql`delete from rueckmeldungen where nutzer = ${k.id} and belag = ${belag} and seite = ${seite}`
+  leeren(context, 'werte')
+  return privat({ tests: await tests(k.id), gewichte: await gewichte() })
+}
+
+const ich = async (k: Konto) => privat(k.name ? { name: k.name, mail: k.mail, meine: await meine(k.id), tests: await tests(k.id) } : { name: null, mail: k.mail, wunsch: k.wunsch, meine: [], tests: [] })
 
 async function benennen(req: Request) {
   const k = await angemeldet(), { name } = await lies(req)
@@ -162,7 +170,7 @@ async function benennen(req: Request) {
   return ich({ ...k, name: neu })
 }
 
-// Löscht erst alle Bewertungen und den Namen, danach das Konto bei Netlify. Schlägt der zweite Schritt fehl, kann man ihn wiederholen.
+// Löscht erst alle Bewertungen, Rückmeldungen und den Namen, danach das Konto bei Netlify. Schlägt der zweite Schritt fehl, kann man ihn wiederholen.
 async function kontoLoeschen(context: Context) {
   const k = await angemeldet()
   await sql`delete from nutzer where id = ${k.id}`
@@ -171,7 +179,7 @@ async function kontoLoeschen(context: Context) {
     await admin.deleteUser(k.id)
   } catch (e) {
     console.error('Konto bei Identity nicht gelöscht:', e)
-    throw new Fehler(502, 'Deine Bewertungen sind gelöscht, die Anmeldung noch nicht. Versuch es in ein paar Minuten noch einmal.')
+    throw new Fehler(502, 'Deine Bewertungen und Rückmeldungen sind gelöscht, die Anmeldung noch nicht. Versuch es in ein paar Minuten noch einmal.')
   }
   return privat({ geloescht: true })
 }
@@ -182,7 +190,10 @@ export default async (req: Request, context: Context) => {
     if (req.method !== 'GET') verifyRequestOrigin(req)
     switch (weg) {
       case 'GET register': return oeffentlich(await register(), 'register', 86400)
-      case 'GET werte': return oeffentlich({ werte: await werte() }, 'werte', 600)
+      case 'GET werte': {
+        const [w, g] = await Promise.all([werte(), gewichte()])
+        return oeffentlich({ werte: w, gewichte: g }, 'werte', 600)
+      }
       case 'GET basis': return privat(await basis(context))
       case 'POST name': {
         const { name } = await lies(req)
@@ -193,6 +204,8 @@ export default async (req: Request, context: Context) => {
       case 'DELETE ich': return await kontoLoeschen(context)
       case 'POST bewertung': return await bewerten(req, context)
       case 'DELETE bewertung': return await zurueckziehen(url, context)
+      case 'POST rueckmeldung': return await rueckmelden(req, context)
+      case 'DELETE rueckmeldung': return await rueckmeldungLoeschen(url, context)
     }
     throw new Fehler(404, 'Diese Adresse gibt es nicht.')
   } catch (e) {

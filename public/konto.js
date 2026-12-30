@@ -3,13 +3,16 @@ import * as I from './identity.js';
 import { $, esc, lade, mehrzahl, rueckfrage, sichere, zahl, suchfeld, suchHtml, tag, tsd } from './basis.js';
 import { D, beiAenderung, neueWerte } from './daten.js';
 import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
+import { AB_RUECKMELDUNGEN, NAMEN, URTEILE, lerne } from './motor.js';
+import { SEITE, imTest, jetzt, test, vergiss } from './tests.js';
 
 const K_VOR = 'belagfinder-vorgemerkt', PW_MIN = 10;
 const NAME_HILFE = '3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich, Unterstrich. Andere sehen ihn nicht.';
 const NAME_FALSCH = 'Der Benutzername braucht 3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich oder Unterstrich.';
 // art: laedt, aus (Anmeldung nicht eingeschaltet), raus (anmelden oder Konto anlegen), mail (Bestätigung steht aus),
 // vergessen, passwort (neues setzen), name (anderen Benutzernamen wählen), drin
-const Z = { art: 'laedt', form: 'neu', konto: null, belag: null, entwurf: lade('belagfinder-entwurf') ?? {}, mail: '', pw: '', offenMail: false };
+// belag: der Belag im Bogen. test: Schlägerseite, wenn es um eine Rückmeldung nach dem Testen geht, sonst null
+const Z = { art: 'laedt', form: 'neu', konto: null, belag: null, test: null, entwurf: lade('belagfinder-entwurf') ?? {}, mail: '', pw: '', offenMail: false };
 const kasten = $('bewertung');
 
 const meld = (text = '', schlecht = false) => { $('bmeld').className = schlecht ? 'schlecht' : ''; $('bmeld').textContent = text; };
@@ -45,12 +48,13 @@ const feld = (id, label, typ, attr, hilfe = '') => {
 };
 const F_MAIL = (hilfe) => feld('mail', 'Mail-Adresse', 'email', `autocomplete="email" autocapitalize="off" value="${esc(Z.mail)}"`, hilfe);
 const F_PW = (neu, label = 'Passwort') => feld('pw', label, 'password', `autocomplete="${neu ? 'new' : 'current'}-password"`, neu ? `Mindestens ${PW_MIN} Zeichen.` : '');
-const danach = () => { const r = D.nachId.get(Z.belag); return r ? `<p>Danach bewertest du <b>${esc(r.voll)}</b>.</p>` : ''; };
+const danach = () => { const r = D.nachId.get(Z.belag); return r ? `<p>Danach ${Z.test ? 'gibst du deine Rückmeldung zum' : 'bewertest du'} <b>${esc(r.voll)}</b>${Z.test ? ' ab' : ''}.</p>` : ''; };
+const merkeOrt = () => sichere(K_VOR, Z.belag ? (Z.test ? `test/${Z.belag}-${Z.test}` : 'bewerten/' + Z.belag) : null);
 
 const ANSICHT = {
   laedt: () => '<p class="mut">Die Anmeldung lädt.</p>',
   aus: () => '<p>Die Anmeldung ist noch nicht eingeschaltet. Sobald sie läuft, kannst du hier ein Konto anlegen und Beläge bewerten.</p>',
-  raus: () => `<p>Sag anderen, wie sich dein Belag spielt. Jedes Konto kann jeden Belag einmal bewerten und die Bewertung später ändern.</p>${danach()}
+  raus: () => `<p>${Z.test ? 'Für eine Rückmeldung brauchst du ein Konto. So zählt jede Stimme nur einmal, und du kannst sie später ändern.' : 'Sag anderen, wie sich dein Belag spielt. Jedes Konto kann jeden Belag einmal bewerten und die Bewertung später ändern.'}</p>${danach()}
    <div class="umsch" role="group" aria-label="Konto"><button type="button" data-form="neu" aria-pressed="${Z.form === 'neu'}">Konto anlegen</button><button type="button" data-form="alt" aria-pressed="${Z.form === 'alt'}">Anmelden</button></div>
    ${Z.form === 'neu' ? `<form class="form" data-tu="registrieren" novalidate>${feld('name', 'Benutzername', 'text', 'autocomplete="username" autocapitalize="off" maxlength="20" spellcheck="false"', NAME_HILFE)}${F_MAIL('Dorthin geht der Link, mit dem du dein Konto freischaltest.')}${F_PW(true)}<button class="btn">Konto anlegen</button><small>Mail-Adresse und Passwort speichert der Anbieter Netlify. Mehr dazu im <a href="datenschutz.html">Datenschutz</a>.</small></form>`
     : `<form class="form" data-tu="anmelden" novalidate>${F_MAIL()}${F_PW(false)}<div class="knoepfe"><button class="btn">Anmelden</button><button type="button" class="text" data-tu="vergessen">Passwort vergessen</button>${Z.offenMail ? '<button type="button" class="btn zwei" data-tu="nochmal">Bestätigungsmail noch einmal schicken</button>' : ''}</div></form>`}`,
@@ -61,8 +65,10 @@ const ANSICHT = {
   name: () => `<h3>Noch ein Benutzername</h3><p>${Z.konto.wunsch ? `„${esc(Z.konto.wunsch)}“ geht nicht oder ist inzwischen vergeben.` : 'Es fehlt noch dein Benutzername.'} Wähle bitte einen anderen.</p><form class="form" data-tu="benennen" novalidate>${feld('name', 'Benutzername', 'text', 'autocomplete="username" autocapitalize="off" maxlength="20" spellcheck="false"', NAME_HILFE)}<div class="knoepfe"><button class="btn">Benutzername speichern</button><button type="button" class="text" data-tu="abmelden">Abmelden</button></div></form>`,
   drin: () => {
     const r = D.nachId.get(Z.belag), k = Z.konto;
-    return `${r ? bogen(r) : `<div class="form">${suchHtml('bsuche', 'Welchen Belag kennst du?', '', D.da ? 'Marke oder Name' : 'Die Beläge laden noch.')}</div><p class="mut">Bewerte nur Beläge, die du selbst gespielt hast. Andere sehen nur den Durchschnitt.</p>`}
+    const offen = imTest().filter((t) => D.nachId.has(t.id));
+    return `${r ? (Z.test ? testbogen(r) : bogen(r)) : `<div class="form">${suchHtml('bsuche', 'Welchen Belag kennst du?', '', D.da ? 'Marke oder Name' : 'Die Beläge laden noch.')}</div><p class="mut">Bewerte nur Beläge, die du selbst gespielt hast. Andere sehen nur den Durchschnitt.</p>`}
      <h3>Deine Bewertungen</h3>${k.meine.length ? `<ul class="meine">${k.meine.map((m) => { const b = D.nachId.get(m.belag); return b ? `<li><div><b>${esc(b.voll)}</b><span>${bogenFuer(b.art).pflicht.map((x) => `${METRIKEN[x].name} ${m.werte[x]}`).join(', ')}, ${tag(m.am)}</span></div><a class="btn zwei" href="#bewerten/${b.id}" aria-label="Bewertung für ${esc(b.voll)} ändern">Ändern</a></li>` : ''; }).join('')}</ul>` : '<p>Noch keine. Such oben deinen Belag und leg los.</p>'}
+     ${offen.length || k.tests.length ? `<h3>Deine Tests</h3><ul class="meine">${offen.map((t) => { const b = D.nachId.get(t.id); return `<li><div><b>${esc(b.voll)}</b><span>${SEITE[t.seite]}, im Test seit ${tag(t.am)}</span></div><a class="btn zwei" href="#test/${b.id}-${t.seite}">Rückmeldung geben</a></li>`; }).join('')}${k.tests.map((m) => { const b = D.nachId.get(m.belag); return b ? `<li><div><b>${esc(b.voll)}</b><span>${SEITE[m.seite]}, Zufriedenheit ${m.zufrieden}, ${tag(m.am)}</span></div><a class="btn zwei" href="#test/${b.id}-${m.seite}" aria-label="Rückmeldung zu ${esc(b.voll)} ändern">Ändern</a></li>` : ''; }).join('')}</ul>` : ''}
      <div class="konto"><h3>Dein Konto</h3><p>${esc(k.name)}, ${esc(k.mail)}</p><div class="knoepfe"><button type="button" class="btn zwei" data-tu="abmelden">Abmelden</button><button type="button" class="text" data-tu="kontoLoeschen">Konto löschen</button></div></div>`;
   },
 };
@@ -77,10 +83,27 @@ function bogen(r) {
    <div class="knoepfe" style="margin-top:8px"><button class="btn">${schon ? 'Änderung speichern' : 'Bewertung speichern'}</button><a class="btn zwei" href="#bewerten">Anderen Belag wählen</a>${schon ? `<button type="button" class="text" data-tu="bewertungLoeschen">Bewertung löschen</button>` : ''}</div></form>`;
 }
 
+// ---------- Rückmeldung nach dem Testen
+const kennung = () => (Z.test ? `t${Z.belag}${Z.test}` : Z.belag), entwurf = () => Z.entwurf[kennung()];
+const meinTest = () => Z.konto?.tests.find((m) => m.belag === Z.belag && m.seite === Z.test);
+const frage = (r) => test(r.id, Z.test) ?? (meinTest() ? null : jetzt(Z.test, D.nachId)); // Fragebogen zu diesem Test
+function testbogen(r) {
+  const schon = meinTest(), f = frage(r), s = SEITE[Z.test];
+  if (f && !Object.keys(f.ant).length) return `<p>Für eine Rückmeldung braucht die Seite deinen Fragebogen. Nur so lernt sie, ob ihr Vorschlag zu deinen Antworten passt.</p><div class="knoepfe"><a class="btn" href="#fragen">Fragebogen ausfüllen</a></div>`;
+  const e = (Z.entwurf[kennung()] ??= schon ? { z: schon.zufrieden, ...schon.urteil } : {});
+  const wahl = (k, liste) => liste.map(([x, text]) => `<label><input type="radio" name="w-${k}" value="${x}"${e[k] === x ? ' checked' : ''}>${text}</label>`).join('');
+  return `<form data-tu="rueckmelden" novalidate><div class="rb"><p class="mut">${esc(r.marke)}, getestet auf der ${s}</p></div>
+   <div><div class="wert" data-k="z"><div><b id="w-z">Wie zufrieden bist du mit ihm?</b></div><div><div class="elf" role="radiogroup" aria-labelledby="w-z">${wahl('z', Array.from({ length: 11 }, (_, i) => [i, i]))}</div><div class="enden"><span>passt gar nicht</span><span>genau richtig</span></div><p class="fehler" hidden>Bitte wähle hier eine Zahl.</p></div></div></div>
+   <h3>Was passt, was nicht?</h3><p class="mut">Lass weg, was du nicht einschätzen kannst. Tippst du eine Antwort noch einmal an, ist sie wieder leer.</p>
+   <div>${Object.entries(URTEILE).map(([k, [wenig, viel]]) => `<div class="wert"><b id="w-${k}">${NAMEN[k]}</b><div class="elf drei" role="radiogroup" aria-labelledby="w-${k}">${wahl(k, [[-1, wenig], [0, 'passt'], [1, viel]])}</div><p class="fehler" hidden></p></div>`).join('')}</div>
+   <div class="knoepfe" style="margin-top:22px"><button class="btn">${schon ? 'Änderung speichern' : 'Rückmeldung speichern'}</button>${schon ? '<button type="button" class="text" data-tu="testLoeschen">Rückmeldung löschen</button>' : ''}</div>
+   <p class="klein" style="margin-top:14px">Gespeichert werden deine Angaben${f ? ` und dein Fragebogen für die ${s}` : ''}. Andere sehen das nicht. Ab ${AB_RUECKMELDUNGEN} Rückmeldungen stellt die Seite damit ihre Gewichte nach. Mehr dazu im <a href="datenschutz.html">Datenschutz</a>.</p></form>`;
+}
+
 function mal() {
   if (Z.art !== 'laedt') sichere('belagfinder-entwurf', Object.keys(Z.entwurf).length ? Z.entwurf : null);
   const r = Z.art === 'drin' && D.nachId.get(Z.belag);
-  $('btitel').textContent = Z.art === 'passwort' ? 'Passwort ändern' : Z.art === 'vergessen' ? 'Passwort vergessen' : r ? `${r.name} bewerten` : 'Belag bewerten';
+  $('btitel').textContent = Z.art === 'passwort' ? 'Passwort ändern' : Z.art === 'vergessen' ? 'Passwort vergessen' : r ? (Z.test ? `Wie passt der ${r.name}?` : `${r.name} bewerten`) : 'Belag bewerten';
   kasten.innerHTML = ANSICHT[Z.art]();
   if ($('bsuche')) suchfeld('bsuche', () => (D.da ? D.alle.filter((r) => r.id > 0) : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; });
 }
@@ -91,7 +114,7 @@ async function holeIch() {
   try {
     const k = await api('ich');
     const vor = lade(K_VOR);
-    if (k.name && Z.belag == null && vor) { Z.belag = vor; location.hash = 'bewerten/' + vor; }
+    if (k.name && Z.belag == null && vor) { const [, x, id, s] = String(vor).match(/^(?:(test|bewerten)\/)?(\d+)(?:-([vr]))?$/) ?? []; if (id) { Z.belag = +id; Z.test = x === 'test' ? s ?? 'v' : null; location.hash = x === 'test' ? `test/${id}-${Z.test}` : 'bewerten/' + id; } }
     sichere(K_VOR, null); Z.pw = '';
     wechsle(k.name ? 'drin' : 'name', { konto: k });
     return k;
@@ -115,7 +138,7 @@ const TU = {
     if (!n.frei) return falsch('name', n.gueltig ? 'Dieser Benutzername ist schon vergeben.' : NAME_FALSCH).focus();
     const u = await I.signup(mail, pw, { benutzername: name });
     if (u.confirmedAt) { await holeIch(); return; }
-    if (Z.belag) sichere(K_VOR, Z.belag); // nach dem Klick in der Mail geht es mit diesem Belag weiter
+    merkeOrt(); // nach dem Klick in der Mail geht es mit diesem Belag weiter
     wechsle('mail'); nachOben();
   },
   async anmelden() {
@@ -166,16 +189,33 @@ const TU = {
     const j = await api('bewertung?belag=' + r.id, { methode: 'DELETE' });
     Z.konto.meine = j.meine; delete Z.entwurf[r.id]; Z.belag = null; history.replaceState(null, '', '#bewerten'); neueWerte(r.id, j.werte); mal(); meld(`Deine Bewertung für ${r.voll} ist gelöscht.`); nachOben();
   },
+  async rueckmelden() {
+    const r = D.nachId.get(Z.belag), seite = Z.test, { z, ...urteil } = entwurf(), f = frage(r);
+    if (z == null) { const el = kasten.querySelector('.wert[data-k=z]'); el.querySelector('.fehler').hidden = false; el.scrollIntoView({ block: 'center' }); return el.querySelector('input').focus({ preventScroll: true }); }
+    const j = await api('rueckmeldung', { methode: 'POST', d: { belag: r.id, seite, zufrieden: z, urteil, ...(f && { antworten: f.ant, vorher: f.vorher, vorherName: f.vorherName }) } });
+    fertigTest(r, seite, j); const n = j.gewichte.zahl;
+    meld(`Danke, deine Rückmeldung zum ${r.name} ist gespeichert. ${n < AB_RUECKMELDUNGEN ? `Es ist Nummer ${n} von ${AB_RUECKMELDUNGEN}, ab denen die Seite ihre Gewichte nachstellt.` : `Aus ${tsd(n)} Rückmeldungen stellt die Seite jeden Montag ihre Gewichte nach.`}`); nachOben();
+  },
+  async testLoeschen() {
+    const r = D.nachId.get(Z.belag), seite = Z.test;
+    if (!(await rueckfrage(`Rückmeldung zu ${r.voll} löschen?`, 'Auch der gespeicherte Fragebogen dazu verschwindet.', 'Rückmeldung löschen', 'Rückmeldung behalten'))) return;
+    fertigTest(r, seite, await api(`rueckmeldung?belag=${r.id}&seite=${seite}`, { methode: 'DELETE' })); meld(`Deine Rückmeldung zu ${r.voll} ist gelöscht.`); nachOben();
+  },
   async abmelden() { await I.logout(); wechsle('raus', { konto: null, entwurf: {}, form: 'alt', pw: '' }); meld('Du bist abgemeldet.'); nachOben(); },
   async kontoLoeschen() {
-    const ids = Z.konto.meine.map((m) => m.belag);
-    if (!(await rueckfrage(`Konto „${Z.konto.name}“ löschen?`, `${ids.length ? `${ids.length === 1 ? 'Deine Bewertung verschwindet' : `Deine ${tsd(ids.length)} Bewertungen verschwinden`} auch aus den Durchschnitten. ` : ''}Das lässt sich nicht rückgängig machen.`, 'Konto löschen', 'Konto behalten'))) return;
+    const ids = Z.konto.meine.map((m) => m.belag), tests = Z.konto.tests.length;
+    if (!(await rueckfrage(`Konto „${Z.konto.name}“ löschen?`, `${ids.length ? `${ids.length === 1 ? 'Deine Bewertung verschwindet' : `Deine ${tsd(ids.length)} Bewertungen verschwinden`} auch aus den Durchschnitten. ` : ''}${tests ? `Auch ${tests === 1 ? 'deine Rückmeldung' : `deine ${tsd(tests)} Rückmeldungen`} samt Fragebogen ${tests === 1 ? 'wird' : 'werden'} gelöscht. ` : ''}Das lässt sich nicht rückgängig machen.`, 'Konto löschen', 'Konto behalten'))) return;
     await api('ich', { methode: 'DELETE' });
     await I.logout().catch(() => {});
-    wechsle('raus', { konto: null, entwurf: {}, belag: null, form: 'neu', mail: '', pw: '' }); meld('Dein Konto und alle deine Bewertungen sind gelöscht.'); nachOben();
+    wechsle('raus', { konto: null, entwurf: {}, belag: null, form: 'neu', mail: '', pw: '' }); meld('Dein Konto ist gelöscht, mit allen Bewertungen und Rückmeldungen.'); nachOben();
     if (ids.length) fetch('/api/werte').then((a) => a.json()).then(({ werte }) => ids.forEach((id) => neueWerte(id, werte.find((z) => z.id === id)))).catch(() => {});
   },
 };
+
+function fertigTest(r, seite, j) {
+  Z.konto.tests = j.tests; delete Z.entwurf[kennung()]; vergiss(r.id, seite); lerne(j.gewichte);
+  Object.assign(Z, { belag: null, test: null }); history.replaceState(null, '', '#bewerten'); mal();
+}
 
 // Führt einen Schritt aus. Solange er läuft, ist sein Knopf gesperrt.
 async function tu(name, knopf) {
@@ -183,7 +223,7 @@ async function tu(name, knopf) {
   knopf?.setAttribute('aria-busy', 'true');
   try { await TU[name](knopf); } catch (e) {
     console.error(name, e);
-    if (e.status === 401 && Z.art === 'drin') { sichere(K_VOR, Z.belag); wechsle('raus', { konto: null, form: 'alt' }); }
+    if (e.status === 401 && Z.art === 'drin') { merkeOrt(); wechsle('raus', { konto: null, form: 'alt' }); }
     meld(e instanceof I.AuthError ? deutsch(e) : e.message, true); $('bmeld').scrollIntoView({ block: 'nearest' });
   } finally { if (knopf?.isConnected) knopf.removeAttribute('aria-busy'); }
 }
@@ -192,7 +232,7 @@ kasten.addEventListener('submit', (e) => { e.preventDefault(); meld(); tu(e.targ
 kasten.addEventListener('click', (e) => {
   const x = e.target;
   if (x.type === 'radio') { // zweites Antippen leert das Feld
-    const k = x.name.slice(2), w = Z.entwurf[Z.belag];
+    const k = x.name.slice(2), w = entwurf();
     if (w[k] === +x.value) { x.checked = false; delete w[k]; }
     return;
   }
@@ -202,7 +242,7 @@ kasten.addEventListener('click', (e) => {
   else if (b.dataset.pw) { const f = $(b.dataset.pw), auf = f.type === 'password'; f.type = auf ? 'text' : 'password'; b.textContent = auf ? 'Verbergen' : 'Anzeigen'; }
   else if (b.dataset.tu) tu(b.dataset.tu, b);
 });
-kasten.addEventListener('change', (e) => { if (e.target.type === 'radio' && e.target.checked) { Z.entwurf[Z.belag][e.target.name.slice(2)] = +e.target.value; e.target.closest('.wert').querySelector('.fehler').hidden = true; } });
+kasten.addEventListener('change', (e) => { if (e.target.type === 'radio' && e.target.checked) { entwurf()[e.target.name.slice(2)] = +e.target.value; e.target.closest('.wert').querySelector('.fehler').hidden = true; } });
 kasten.addEventListener('input', (e) => { const f = $(e.target.id + '-f'); if (f && !f.hidden) { f.hidden = true; e.target.removeAttribute('aria-invalid'); } });
 
 kasten.addEventListener('focusout', (e) => {
@@ -226,8 +266,8 @@ export const start = () => (bereit ??= (async () => {
   try { const s = await I.getSettings(); wechsle('raus', { form: s.disableSignup ? 'alt' : 'neu' }); } catch (e) { console.warn(e); wechsle(navigator.onLine === false ? 'raus' : 'aus'); }
 })());
 
-export function zeig(id) {
-  if (Z.belag !== id) { Z.belag = id; if (id && Z.art === 'drin') meld(); }
+export function zeig(id, seite = null) {
+  if (Z.belag !== id || Z.test !== seite) { Z.belag = id; Z.test = seite; if (id && Z.art === 'drin') meld(); }
   if (Z.art !== 'laedt') mal();
 }
 

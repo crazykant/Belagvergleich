@@ -1,4 +1,6 @@
 // Kleine Helfer für alle Ansichten
+import { flach } from './werte.js';
+
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 export const zahl = (x) => (x == null || Number.isNaN(x) ? '–' : Number(x).toFixed(1).replace('.', ','));
@@ -13,7 +15,7 @@ export const rueckfrage = (titel, text, ja, nein) => new Promise((fertig) => {
   d.addEventListener('close', () => fertig(d.returnValue === 'ja'), { once: true }); d.showModal();
 });
 // Suche ohne Rücksicht auf Akzente, Großschreibung und Satzzeichen
-export const flach = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
+export { flach };
 const eng = (s) => flach(s).replace(/[^a-z0-9]/g, '');
 
 export const lade = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
