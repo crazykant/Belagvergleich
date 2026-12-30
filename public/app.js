@@ -155,7 +155,7 @@ function malErg() {
   else {
     $('erg').innerHTML = `${malGast()}${malTests()}<div class="seitenwahl" role="group" aria-label="Schlägerseite">${['v', 'r'].map((x) => `<button type="button" data-seite="${x}">${SEITE[x]}</button>`).join('')}</div><div class="kopfz" aria-hidden="true"><span>Passt am besten</span><span>Punkte</span></div><div class="kand" id="kand"></div><p class="klein stufe">${E.text}</p><p class="nurleser" role="status" id="ansage"></p><div class="detail" id="detail"></div>`;
     malSeite(); if (!gast) zaehle('ergebnis');
-    holeTeilen().catch(() => {}); // damit auch der Druck über das Menü des Browsers gleich das Blatt findet
+    if (!teilen) setTimeout(() => holeTeilen().catch(() => {}), 2500); // damit auch der Druck über das Menü des Browsers das Blatt findet
   }
   const h = ['Teste die Kandidaten, bevor du für eine ganze Saison kaufst.', 'Ändere nur eine Sache auf einmal, also Belag oder Schwammstärke. Sonst weißt du nicht, was geholfen hat.'];
   for (const s of ['v', 'r']) {
@@ -301,7 +301,7 @@ function malDuell() {
   const laufe = balken($('duell'));
   $('duell').style.setProperty('--sp', Math.max(1, n)); $('duell').style.setProperty('--zs', da2.map(() => 'var(--s)').join(' '));
   $('duell').innerHTML = `<div class="dg">${d.map((r, i) => `<div class="slot ${kl[i]}${r ? '' : ' leer'}">${r ? `${esc(r.marke)}<b>${knapp(r.name)}</b>${r.eigen ? 'selbst geschätzt' : ''}` : `${['Ersten', 'Zweiten', 'Dritten'][i]} Belag dazunehmen`}<select id="slot${i}" aria-label="${['Erster', 'Zweiter', 'Dritter'][i]} Belag"><option value="">kein Belag</option>${gruppen(r?.id)}</select></div>`).join('')}
-    <div class="schild lesart">${D.M.k.zahl > 1 ? `<span>Jeder Balken reicht vom niedrigsten bis zum höchsten Wert der ${tsd(D.M.t.zahl)} bewerteten Beläge.</span>` : ''}${mitWunsch ? `<span><i class="mk w"></i>dein Wunsch${E.v.leer || E.r.leer ? ` für die ${SEITE[wunschSeite]}` : ` für die <span class="wer2" role="group" aria-label="Wunsch für">${['v', 'r'].map((x) => `<button type="button" data-wunsch="${x}" aria-pressed="${x === wunschSeite}">${SEITE[x]}</button>`).join('')}</span>`}</span>` : ''}</div>`
+    <div class="schild lesart">${D.M.k.zahl > 1 ? `<span>Die Balken reichen vom niedrigsten bis zum höchsten Wert der ${tsd(D.M.t.zahl)} bewerteten Beläge${['v', 'r'].some((s) => E[s].pkt.size && da2.some(([, r]) => E[s].pkt.has(r.id))) ? ', bei den Punkten von 0 bis 100' : ''}.</span>` : ''}${mitWunsch ? `<span><i class="mk w"></i>dein Wunsch${E.v.leer || E.r.leer ? ` für die ${SEITE[wunschSeite]}` : ` für die <span class="wer2" role="group" aria-label="Wunsch für">${['v', 'r'].map((x) => `<button type="button" data-wunsch="${x}" aria-pressed="${x === wunschSeite}">${SEITE[x]}</button>`).join('')}</span>`}</span>` : ''}</div>`
     + ['v', 'r'].filter((s) => E[s].pkt.size && da2.some(([, r]) => E[s].pkt.has(r.id))).map((s) => streifen('d-p' + s, s === 'v' ? 'p' : 'q', `Passt zur ${SEITE[s]}`, da2.map(([c, r]) => [c, r, E[s].pkt.get(r.id) ?? null]), P)).join('')
     + metr.map(S).join('') + W('n', 'n', 'Bewertungen', (r) => tsd(r.n))
     + W('nr', 'nr', 'ITTF-Nummer', (r) => `<span class="klein">${r.zugelassen ? esc(r.nr || 'ohne') : 'entfallen'}</span>`) + '</div>';
