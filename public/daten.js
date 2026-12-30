@@ -1,16 +1,15 @@
 // Register und Bewertungen vom Server, aufbereitet für alle Ansichten
-import { flach, lade, sichere } from './basis.js';
+import { flach, sichere } from './basis.js';
 import { GENUG, METRIKEN } from './metriken.js';
 import { GLATT, klemm, vorbereiten } from './motor.js';
 
-export const D = { alle: [], nachId: new Map(), bewertet: [], skala: vorbereiten([]), M: {}, stand: null, geprueft: null, da: false };
+export const D = { alle: [], nachId: new Map(), bewertet: [], skala: vorbereiten([]), M: {}, basis: [], stand: null, geprueft: null, da: false };
 const hoerer = [];
 export const beiAenderung = (f) => hoerer.push(f);
 export const genug = (r) => r.n >= GENUG;
 
-// Startwerte liegen nur im Browser dessen, der sie geladen hat. Sie zählen mit ihrer Zahl an Bewertungen,
-// die Bewertungen der Mitglieder kommen auf derselben Skala dazu. r.m = Zahl der Bewertungen von Mitgliedern
-const K_BASIS = 'belagfinder-basis';
+// Startwerte sind die Grundlage. Sie zählen mit ihrer Zahl an Bewertungen, die Bewertungen der Mitglieder kommen
+// auf derselben Skala dazu. r.m = Zahl der Bewertungen von Mitgliedern
 const setze = (r, z) => {
   r.z = z ?? null; r.m = z?.n ?? 0; r.n = r.m + (r.basis?.n ?? 0); r.w = {}; r.c = {};
   for (const k in METRIKEN) {
@@ -18,11 +17,11 @@ const setze = (r, z) => {
     if (c + bn) { r.w[k] = (x * c + (b ?? 0) * bn) / (c + bn); r.c[k] = c + bn; }
   }
 };
-function verteile() {
+function verteile(liste) {
   D.alle = D.alle.filter((r) => r.id > 0);
   for (const r of D.alle) r.basis = null;
   const nr = new Map(D.alle.flatMap((r) => r.nr.split(', ').filter(Boolean).map((n) => [n, r]))), name = new Map(D.alle.map((r) => [flach(r.voll), r]));
-  D.basis = lade(K_BASIS) ?? [];
+  D.basis = liste;
   D.basis.forEach((b, i) => {
     let r = [name.get(flach(`${b.marke} ${b.name}`)), nr.get(b.nr)].find((x) => x && !x.basis);
     // Nicht zugelassene Beläge und zweite Varianten derselben Nummer fehlen im Register. Sie sind nur zum Vergleichen da.
@@ -32,14 +31,6 @@ function verteile() {
   D.nachId = new Map(D.alle.map((r) => [r.id, r]));
   for (const r of D.alle) setze(r, r.z);
 }
-export function ladeBasis(liste) {
-  if (liste) {
-    const ok = Array.isArray(liste) && liste.length && liste.length < 3000 && liste.every((b) => typeof b?.marke === 'string' && typeof b.name === 'string' && b.n > 0 && b.werte && Object.values(b.werte).every((x) => typeof x === 'number' && x >= 0 && x <= 10));
-    if (!ok) throw new Error('Diese Datei enthält keine Startwerte. Wähle eine JSON-Datei mit Startwerten aus.');
-  }
-  sichere(K_BASIS, liste); verteile(); rechne();
-}
-
 // Lage der Werte auf den Vergleichsstreifen: links der kleinste, rechts der größte bewertete Belag
 function rechne() {
   D.bewertet = D.alle.filter((r) => r.n > 0);
@@ -55,14 +46,15 @@ function rechne() {
 
 export async function hole() {
   const j = async (weg) => { const a = await fetch('/api/' + weg); if (!a.ok) throw new Error(weg + ' ' + a.status); return a.json(); };
-  const [reg, w] = await Promise.all([j('register'), j('werte')]);
+  const [reg, w, start] = await Promise.all([j('register'), j('werte'), j('basis').catch((e) => (console.error(e), { liste: [] }))]);
+  sichere('belagfinder-basis', null); // frühere Fassung hielt die Startwerte im Browser
   D.alle = reg.belaege.map(([id, m, name, art, nr, s]) => {
     const marke = reg.marken[m];
     return { id, marke, name, voll: `${marke} ${name}`, art: reg.arten[art], nr, zugelassen: !(s & 1), vorlaeufig: !!(s & 2), n: 0, w: {}, c: {}, v: {} };
   });
   const werte = new Map(w.werte.map((z) => [z.id, z]));
   for (const r of D.alle) r.z = werte.get(r.id) ?? null;
-  verteile();
+  verteile(start.liste);
   Object.assign(D, { stand: reg.stand, geprueft: reg.geprueft, dttb: reg.dttb, da: true });
   rechne();
 }

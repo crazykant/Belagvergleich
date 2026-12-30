@@ -1,12 +1,15 @@
-// Lokaler Testserver: node test/server.mjs [Port] [beispiel]
+// Lokaler Testserver: node test/server.mjs [Port] [beispiel] [startwerte=datei.json]
 // Mit "beispiel" füllt er die Datenbank mit frei erfundenen Bewertungen, damit man Ergebnis und Vergleich sieht.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { packe } from '../startwerte.mjs';
 import { umgebung } from './ersatz.mjs';
 
 const port = +(process.argv[2] ?? 8787), beispiel = process.argv.includes('beispiel');
-const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung();
+const datei = process.argv.find((x) => x.startsWith('startwerte='))?.slice(11);
+if (datei) process.env.STARTWERTE = packe(JSON.parse(await readFile(datei, 'utf8')));
+const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei });
 u.basis.wert = `http://localhost:${port}`;
 if (beispiel) {
   await u.db.exec(`select setseed(0.42);
@@ -17,7 +20,7 @@ if (beispiel) {
     select 'b' || i, id, g(t), case when art = 'innen' then g(s) else g(3) end, g(13 - t * .7 - h * .1), g(h), case when art = 'innen' then g(o) end, case when art = 'innen' then g(6.5) end, case when art = 'innen' then g(5.5) end, g(3 + h * .4), g(6.5), case when art <> 'innen' then g(7) end, case when art <> 'innen' then g(6) end
     from wahre, generate_series(1, 40) i, lateral (select 1) x where i <= case when z % 7 = 0 then 3 else 6 + z % 30 end;`.replace(/\bg\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, 'greatest(0, least(10, round(($1) + (random() + random() + random() - 1.5) * 1.8)))::int'));
 }
-const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 const csp = (await readFile(wurzel + 'netlify.toml', 'utf8')).match(/Content-Security-Policy = "([^"]+)"/)[1];
 createServer(async (q, a) => {
   try {

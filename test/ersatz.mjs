@@ -81,7 +81,8 @@ async function lade(name) {
 
 // treiber "server" spricht direkt mit der Testdatenbank, "serverless" geht wie im Betrieb über HTTP.
 // kontext "betreiber" gibt der Funktion wie im Betrieb den Betreiberschlüssel, "cookie" nur das Cookie des Nutzers.
-export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordner } = {}) {
+// besitzer: true ahmt nach, dass jemand über die Anmeldung bei Netlify auf die nicht öffentliche Seite gekommen ist.
+export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordner, besitzer = false } = {}) {
   const db = new NetlifyDB({ logger: () => {}, ...(ordner && { directory: ordner }) }), url = await db.start();
   await db.applyMigrations(`${WURZEL}netlify/database/migrations`);
   Object.assign(process.env, { NETLIFY_PURGE_API_TOKEN: 'test', SITE_ID: 'test', NETLIFY_DB_URL: treiber === 'serverless' ? 'postgresql://nutzer:geheim@db.beispiel.test/belagfinder' : url });
@@ -100,7 +101,7 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     if (u.startsWith(basis.wert + '/.netlify/identity')) return dienst.antwort(new Request(u, opt), new URL(u).pathname.slice(18));
     return holen(ziel, opt);
   };
-  const funktionen = {};
+  const funktionen = {}, zustand = { besitzer };
   // Ruft eine Funktion so auf, wie es der Verteiler von Netlify tut, samt Zwischenspeicher für öffentliche Antworten.
   const rufe = async (name, req) => {
     const k = new URL(req.url).pathname + new URL(req.url).search;
@@ -109,7 +110,7 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     aufrufe[k] = (aufrufe[k] ?? 0) + 1;
     const kekse = Object.fromEntries((req.headers.get('cookie') ?? '').split(/;\s*/).filter(Boolean).map((c) => [c.slice(0, c.indexOf('=')), decodeURIComponent(c.slice(c.indexOf('=') + 1))]));
     const offen = [], origin = new URL(req.url).origin, claims = pruefe(kekse.nf_jwt);
-    const context = { cookies: { get: (n) => kekse[n], set() {}, delete() {} }, site: { url: origin }, url: new URL(req.url), waitUntil: (p) => offen.push(p) };
+    const context = { cookies: { get: (n) => kekse[n], set() {}, delete() {} }, site: { url: origin }, url: new URL(req.url), waitUntil: (p) => offen.push(p), ...(zustand.besitzer && { user: { id: 'besitzer', email: 'besitzer@beispiel.de' } }) };
     const identityContext = kontext === 'betreiber' ? { url: origin + '/.netlify/identity', token: 'betreiber', ...(claims && { user: claims }) } : { url: origin + '/.netlify/identity' };
     const antwort = await lauf.run({ context, identityContext }, () => funktionen[name].default(req, context));
     await Promise.all(offen);
@@ -118,5 +119,5 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     return antwort;
   };
   const ereignis = async (name, art, daten) => { funktionen[name] ??= await lade(name); return lauf.run({ context: null }, () => funktionen[name].default[art](daten)); };
-  return { db, dienst, geleert, aufrufe, speicher, rufe, ereignis, lade, basis, extern, ende: () => { globalThis.fetch = holen; } };
+  return { zustand, db, dienst, geleert, aufrufe, speicher, rufe, ereignis, lade, basis, extern, ende: () => { globalThis.fetch = holen; } };
 }

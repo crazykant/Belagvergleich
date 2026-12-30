@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib'
 import type { Config, Context } from '@netlify/functions'
 import { admin, verifyRequestOrigin } from '@netlify/identity'
 import { purgeCache } from '@netlify/cache'
@@ -63,6 +64,32 @@ async function register() {
   const arten = Object.keys(ARTEN)
   // [id, Marke, Name, Belagart, Nummer, 1 = nicht mehr zugelassen + 2 = Belagart ungeprüft]
   return { ...stand[0], arten, marken, belaege: zeilen.map((z) => [z.id, nummer.get(z.marke), z.name, arten.indexOf(z.art), z.nr, (z.zugelassen ? 0 : 1) + (z.vorl ? 2 : 0)]) }
+}
+
+// Startwerte stehen gepackt in der Umgebungsvariable STARTWERTE, nie im Code. Sie dürfen nicht veröffentlicht werden. Deshalb gibt es sie nur,
+// solange die ganze Seite hinter der Anmeldung bei Netlify liegt. Wird sie öffentlich, ist die Liste von selbst leer.
+let probe = { bis: 0, zu: false }
+async function verschlossen(context: Context): Promise<boolean> {
+  if (context.user) return true
+  if (probe.bis < Date.now()) {
+    let zu = false
+    try {
+      const ziel = context.site.url!
+      const a = await fetch(ziel, { redirect: 'manual', headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(4000) })
+      const weiter = a.headers.get('location')
+      zu = a.status === 401 || a.status === 403 || (a.status >= 300 && a.status < 400 && !!weiter && new URL(weiter, ziel).host !== new URL(ziel).host)
+    } catch (e) { console.error('Ob die Seite verschlossen ist, ließ sich nicht prüfen:', e) }
+    probe = { bis: Date.now() + 300_000, zu }
+  }
+  return probe.zu
+}
+
+async function basis(context: Context) {
+  const gepackt = Netlify.env.get('STARTWERTE')
+  if (!gepackt || !(await verschlossen(context))) return { liste: [] }
+  const zeilen: [string, string, string, number, number, (number | null)[]][] = JSON.parse(inflateRawSync(Buffer.from(gepackt, 'base64')).toString())
+  const k = ['t', 's', 'k', 'h', 'o', 'g', 'b', 'w', 'd']
+  return { liste: zeilen.map(([marke, name, nr, n, zugelassen, w]) => ({ marke, name, nr, n, art: 'innen', zugelassen: !!zugelassen, werte: Object.fromEntries(w.flatMap((x, i) => (x == null ? [] : [[k[i], x / 10]]))) })) }
 }
 
 async function angemeldet(): Promise<Konto> {
@@ -156,6 +183,7 @@ export default async (req: Request, context: Context) => {
     switch (weg) {
       case 'GET register': return oeffentlich(await register(), 'register', 86400)
       case 'GET werte': return oeffentlich({ werte: await werte() }, 'werte', 600)
+      case 'GET basis': return privat(await basis(context))
       case 'POST name': {
         const { name } = await lies(req)
         return privat({ gueltig: nameGueltig(name), frei: nameGueltig(name) && (await nameFrei(name)) })

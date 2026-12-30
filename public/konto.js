@@ -1,6 +1,6 @@
 // Anmeldung über Netlify Identity und der Bewertungsbogen
 import * as I from './identity.js';
-import { $, esc, lade, mehrzahl, rueckfrage, sichere, verdeckt, zahl, suchfeld, suchHtml, tag, tsd } from './basis.js';
+import { $, esc, lade, mehrzahl, rueckfrage, sichere, zahl, suchfeld, suchHtml, tag, tsd } from './basis.js';
 import { D, beiAenderung, neueWerte } from './daten.js';
 import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
 
@@ -13,7 +13,7 @@ const Z = { art: 'laedt', form: 'neu', konto: null, belag: null, entwurf: lade('
 const kasten = $('bewertung');
 
 const meld = (text = '', schlecht = false) => { $('bmeld').className = schlecht ? 'schlecht' : ''; $('bmeld').textContent = text; };
-const nachOben = () => { const y = $('main').getBoundingClientRect().top + scrollY - verdeckt(); if (scrollY > y) scrollTo(0, Math.max(0, y)); $('btitel').focus({ preventScroll: true }); };
+const nachOben = () => { const y = $('btitel').getBoundingClientRect().top + scrollY - 24; if (scrollY > y) scrollTo(0, Math.max(0, y)); $('btitel').focus({ preventScroll: true }); };
 
 async function api(weg, { methode = 'GET', d } = {}) {
   await I.refreshSession().catch(() => {});

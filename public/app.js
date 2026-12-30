@@ -1,7 +1,8 @@
 // Fragebogen, Ergebnis, Vergleich und Liste
-import { $, esc, lade, mehrzahl, monatstag, sichere, suchfeld, suchHtml, trifft, tsd, zahl, rueckfrage, verdeckt } from './basis.js';
-import { D, beiAenderung, genug, hole, ladeBasis } from './daten.js';
+import { $, esc, lade, mehrzahl, monatstag, sichere, suchfeld, suchHtml, trifft, tsd, zahl, rueckfrage } from './basis.js';
+import { D, beiAenderung, genug, hole } from './daten.js';
 import { ARTEN, METRIKEN } from './metriken.js';
+import { zeig as klebe } from './probe.js';
 import { ERKLAERUNG, FRAGEN, GLATT, MEHR_IST_OK, MEHRERE, MIN_AUSWAHL, NAMEN, SEITIG, alleFragen, felder, kurzprofil, rangliste, staerke, wort } from './motor.js';
 
 const K_ANT = 'belagfinder-antworten', K_ALLE = 'belagfinder-alle';
@@ -40,19 +41,17 @@ function malFragen() {
 // ---------- Rechnen und Tisch belegen
 function rechne() {
   for (const s of ['v', 'r']) {
-    const e = E[s] = rangliste(D.bewertet, ant, s), t = e.top[0], el = $('b' + s);
+    const e = E[s] = rangliste(D.bewertet, ant, s), t = e.top[0];
     e.pkt = new Map(e.genug ? [...e.alle, ...(e.akt ? [e.akt] : [])].map((x) => [x.r, x.p]) : []);
-    const inhalt = t ? `${esc(t.r.marke)}<b class="titelschrift">${esc(t.r.name)}</b>` : `Gesucht<b class="titelschrift stich">${kurzprofil(e.p).map((x) => `<span>${x}</span>`).join(' ')}</b>`;
-    if (el.dataset.n !== inhalt) { if (el.dataset.n != null) { el.classList.remove('neu'); void el.offsetWidth; el.classList.add('neu'); } el.dataset.n = inhalt; }
-    el.innerHTML = `<span class="oben"><span>${SEITE[s]}</span><span>${staerke(e.p, t?.r)}</span></span><span class="druck">${inhalt}</span>`;
+    $('b' + s).innerHTML = `${SEITE[s]} bisher<b>${t ? esc(t.r.voll) : kurzprofil(e.p).join(', ')}</b>`;
   }
   let b = 0, g = 0;
   [...$('stufen').children].forEach((el, i) => { const f = fertig(i), n = zaehlbar(i).length; b += f; g += n; el.style.setProperty('--p', f / n * 100 + '%'); el.setAttribute('aria-label', `${FRAGEN[i][0]}, ${f} von ${n} beantwortet`); });
   $('zaehler').textContent = `${b} von ${g} Antworten. Überspringen ist erlaubt.`;
-  $('etitel').textContent = E.v.genug ? 'Deine Vorauswahl' : 'Das sollte dein Belag können';
-  $('estand').textContent = (b < g / 2 ? `Vorläufig, erst ${b} von ${g} Antworten.` : `Aus ${b} von ${g} Antworten.`) + (E.v.genug ? ' Zwei, drei Punkte Unterschied bedeuten nichts.' : '');
+  $('etitel').textContent = E.v.genug ? 'Deine Beläge' : 'Das sollte dein Belag können'; $('etitel').className = E.v.genug ? 'nurleser' : 'mittel';
+  E.text = (b < g / 2 ? `Vorläufig, erst ${b} von ${g} Antworten. <a href="#fragen">Fragebogen ${b ? 'fortsetzen' : 'starten'}</a>` : `Aus ${b} von ${g} Antworten.`) + (E.v.genug && b >= g / 2 ? ' Zwei, drei Punkte Unterschied bedeuten nichts.' : '');
 }
-const stand = () => { sichere(K_ANT, { ant, schritt }); rechne(); };
+const stand = () => { sichere(K_ANT, { ant, schritt }); nummer = { v: 0, r: 0 }; rechne(); };
 
 // ---------- Zahlenzeile: Name mit Erklärung, Werte, Streifen mit allen bewerteten Belägen
 const ZUS = {
@@ -86,7 +85,7 @@ function gruende(r, p) {
   } else for (const k in PRO) {
     if (r.v[k] == null) continue;
     const q = r.v[k] - p.ziel[k];
-    if (Math.abs(q) < .15 || (MEHR_IST_OK[k] && q > 0)) gut.push([p.gew[k], PRO[k]]); else ach.push([Math.abs(q) * p.gew[k], NAMEN[k] + (q > 0 ? ' höher' : ' niedriger') + ' als gewünscht']);
+    if (Math.abs(q) < .15 || (MEHR_IST_OK[k] && q > 0)) gut.push([p.gew[k], PRO[k]]); else ach.push([Math.abs(q) * p.gew[k], (k === 'f' ? 'verzeiht weniger Fehler' : NAMEN[k] + (q > 0 ? ' höher' : ' niedriger')) + ' als gewünscht']);
   }
   const f = (x) => x.sort((m, n) => n[0] - m[0]).slice(0, 3).map((x) => x[1]).join(', ');
   return [f(gut) || 'sehr ähnlich', f(ach)];
@@ -96,20 +95,17 @@ function malWunsch() {
   const p = { v: E.v.p, r: E.r.p }, W = (k, name, f) => zeile('w-' + k, k, name, ['v', 'r'].map(f));
   return `<div class="worte"><div class="tk"><span></span><span><i class="mk v"></i>Vorhand</span><span><i class="mk r"></i>Rückhand</span></div>
   ${['f', 'k', 's', 't', 'h', 'o', 'b'].map((k) => W(k, NAMEN[k], (s) => wort(p[s], k))).join('')}${W('mm', 'Schwammstärke', (s) => staerke(p[s]))}</div>
-  <div class="zuwenig"><p>${!D.da ? (fehlt ? 'Das Register ist gerade nicht erreichbar, deshalb gibt es nur dein Wunschprofil.' : LAEDT) : `Mit diesem Profil kannst du im Laden gezielt fragen. Konkrete Beläge schlägt die Seite vor, sobald ${MIN_AUSWAHL} Beläge mehr als 5 Bewertungen haben. ${E.v.zahl ? `Bisher ${E.v.zahl === 1 ? 'ist es einer' : 'sind es ' + E.v.zahl}.` : 'Bisher ist es keiner.'}`}</p><a class="btn" href="#bewerten">Belag bewerten</a></div>`;
+  <p class="klein stufe">${E.text}</p><div class="zuwenig"><p>${!D.da ? (fehlt ? 'Das Register ist gerade nicht erreichbar, deshalb gibt es nur dein Wunschprofil.' : LAEDT) : `Mit diesem Profil kannst du im Laden gezielt fragen. Konkrete Beläge schlägt die Seite vor, sobald ${MIN_AUSWAHL} Beläge mehr als 5 Bewertungen haben. ${E.v.zahl ? `Bisher ${E.v.zahl === 1 ? 'ist es einer' : 'sind es ' + E.v.zahl}.` : 'Bisher ist es keiner.'}`}</p><a class="btn" href="#bewerten">Belag bewerten</a></div>`;
 }
+// Drei Vorschläge je Seite. Wer einen antippt, sieht auf dem Schläger den Belagwechsel.
+let seite = 'v', nummer = { v: 0, r: 0 }, begruesst = false;
+const kandidat = () => E[seite].top[Math.min(nummer[seite], E[seite].top.length - 1)];
 function malErg() {
-  $('erg').innerHTML = !E.v.genug ? malWunsch() : `<div class="erg">${['v', 'r'].map((s) => {
-    const e = E[s], p = e.p, a = p.akt, t = e.top[0];
-    if (!t) return `<article class="seite ${s}"><h3>${SEITE[s]}</h3><p>Für diese Seite passt noch kein zugelassener Belag.</p></article>`;
-    const r = t.r, [g, x] = gruende(r, p), roz = (k) => D.skala[k](p.ziel[k]), breit = (k) => D.skala[k](.65) - D.skala[k](.5), o = OBER(r);
-    return `<article class="seite ${s}"><div class="wer"><i class="muster"></i><div>${SEITE[s]}<h3 class="titelschrift">${esc(r.name)}</h3></div><div class="pkt"><b>${t.p}</b>Punkte</div></div>
-    <p class="mut">${esc(r.marke)}, Schwamm ${staerke(p, r)}${o ? ', ' + o : ''}, ${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}</p><p><b>${a ? 'Gegenüber ' + esc(a.name) : 'Dafür spricht'}:</b> ${g}.</p>${x ? `<p><b>Achtung:</b> ${x}.</p>` : ''}
-    <div class="tab" style="--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${s}"></i>${esc(r.name)}</span>${a ? `<span><i class="mk j"></i>${esc(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
-    ${['f', 'k', 's', 't', 'h', 'o'].map((k) => zeile(s + '-' + k, k, NAMEN[k], [zahl(roh(r, k)), ...(a ? [zahl(roh(a, k))] : []), `<small>${MEHR_IST_OK[k] ? 'ab' : 'um'} </small>` + zahl(roz(k))], [[s, roh(r, k)], ...(a ? [['j', roh(a, k)]] : [])], a ? 2 : 1, [roz(k) - (MEHR_IST_OK[k] ? 0 : breit(k)), MEHR_IST_OK[k] ? 1e3 : roz(k) + breit(k)])).join('')}</div>
-    ${e.top.length > 1 ? `<h4>Danach kommen</h4><div>${e.top.slice(1).map(({ r, p: z }) => { const [g, x] = gruende(r, p); return `<div class="nach"><b>${esc(r.voll)}</b><b>${z} Punkte</b><p>${g[0].toUpperCase() + g.slice(1)}.${x ? ` Achtung: ${x}.` : ''}</p></div>`; }).join('')}</div>` : ''}
-    <button type="button" class="btn zwei" data-v="${s}">Im Vergleich öffnen</button>${e.akt ? `<p>Dein ${esc(a.name)} kommt auf ${e.akt.p} Punkte.${t.p - e.akt.p < 4 ? ' Ein Wechsel bringt hier rechnerisch wenig. Ein frisches Exemplar, vielleicht mit dünnerem Schwamm, ist eine echte Alternative.' : ''}${a.zugelassen ? '' : ' Er steht nicht mehr auf der ITTF-Liste und ist im Punktspiel nicht erlaubt.'}</p>` : ''}</article>`;
-  }).join('')}</div>`;
+  if (!E.v.genug) { $('erg').innerHTML = malWunsch(); klebe({ auf: $('platz-erg') }); }
+  else {
+    $('erg').innerHTML = `<div class="seitenwahl" role="group" aria-label="Schlägerseite">${['v', 'r'].map((x) => `<button type="button" data-seite="${x}">${SEITE[x]}</button>`).join('')}</div><div class="kopfz" aria-hidden="true"><span>Passt am besten</span><span>Punkte</span></div><div class="kand" id="kand"></div><p class="klein stufe">${E.text}</p><p class="nurleser" role="status" id="ansage"></p><div class="detail" id="detail"></div>`;
+    malSeite();
+  }
   const h = ['Teste die Kandidaten, bevor du für eine ganze Saison kaufst.', 'Ändere nur eine Sache auf einmal, also Belag oder Schwammstärke. Sonst weißt du nicht, was geholfen hat.'];
   for (const s of ['v', 'r']) {
     const r = D.nachId.get(ant['belag_' + s]);
@@ -119,6 +115,35 @@ function malErg() {
   if (ant.beine === 0 || ant.zurueck === 0) h.push('Ein Teil deiner Fehler entsteht durch die Stellung zum Ball. Das fängt kein Belag vollständig auf.');
   if (ant.fremd_v === 0 || ant.fremd_r === 0) h.push('Dich stört fremder Schnitt: Meide klebrige Beläge, sie nehmen ihn stärker an.');
   $('hinweise').innerHTML = h.map((x) => `<li>${x}</li>`).join('');
+}
+
+function malSeite() {
+  const e = E[seite];
+  $('kand').className = 'kand ' + seite;
+  $('kand').innerHTML = e.top.map(({ r, p }, i) => `<button type="button" class="k" data-n="${i}"><span><b>${esc(r.name)}</b>${esc(r.marke)}</span><em>${p}</em></button>`).join('') || '<p>Für diese Seite passt noch kein zugelassener Belag.</p>';
+  malKandidat();
+}
+function malKandidat() {
+  const e = E[seite], p = e.p, a = p.akt, t = kandidat();
+  for (const b of $('erg').querySelectorAll('[data-seite]')) b.setAttribute('aria-pressed', b.dataset.seite === seite);
+  [...$('kand').children].forEach((b, i) => b.matches('button') && b.setAttribute('aria-pressed', e.top[i] === t));
+  if (!t) { $('detail').innerHTML = ''; return klebe({ auf: $('platz-erg'), seite }); }
+  const r = t.r, [g, x] = gruende(r, p), roz = (k) => D.skala[k](p.ziel[k]), breit = (k) => D.skala[k](.65) - D.skala[k](.5), o = OBER(r);
+  $('detail').innerHTML = `<p><b>${a ? 'Gegenüber ' + esc(a.name) : 'Dafür spricht'}:</b> ${g}.</p>${x ? `<p><b>Achtung:</b> ${x}.</p>` : ''}
+    <p>Nimm ihn mit ${staerke(p, r)} Schwamm.${o ? ` Die Oberfläche ist ${o}.` : ''}</p>
+    <div class="tab" style="--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${seite}"></i>${esc(r.name)}</span>${a ? `<span><i class="mk j"></i>${esc(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
+    ${['f', 'k', 's', 't', 'h', 'o'].map((k) => zeile(seite + '-' + k, k, NAMEN[k], [zahl(roh(r, k)), ...(a ? [zahl(roh(a, k))] : []), `<small>${MEHR_IST_OK[k] ? 'ab' : 'um'} </small>` + zahl(roz(k))], [[seite, roh(r, k)], ...(a ? [['j', roh(a, k)]] : [])], a ? 2 : 1, [roz(k) - (MEHR_IST_OK[k] ? 0 : breit(k)), MEHR_IST_OK[k] ? 1e3 : roz(k) + breit(k)])).join('')}</div>
+    <p class="klein" style="margin-top:14px">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}. Graue Striche: alle bewerteten Beläge.</p>
+    ${e.akt ? `<p>Dein ${esc(a.name)} kommt auf ${e.akt.p} Punkte.${e.top[0].p - e.akt.p < 4 ? ' Ein Wechsel bringt hier rechnerisch wenig. Ein frisches Exemplar, vielleicht mit dünnerem Schwamm, ist eine echte Alternative.' : ''}${a.zugelassen ? '' : ' Er steht nicht mehr auf der ITTF-Liste und ist im Punktspiel nicht erlaubt.'}</p>` : ''}
+    <button type="button" class="btn zwei" data-v="${seite}">Alle drei vergleichen</button>`;
+  // Beim ersten Mal klebt noch der alte Belag drauf und wird vor den Augen des Spielers gewechselt.
+  if (!begruesst) { begruesst = true; klebe({ auf: $('platz-erg'), seite, belag: a, sofort: true }).then(() => setTimeout(() => ort()[0] === 'ergebnis' && E[seite].genug && klebe({ auf: $('platz-erg'), seite, belag: kandidat()?.r }), 550)); }
+  else klebe({ auf: $('platz-erg'), seite, belag: r });
+}
+function waehle(n) {
+  const e = E[seite]; if (!e.genug || !e.top.length) return;
+  nummer[seite] = (n + e.top.length) % e.top.length; malKandidat();
+  const t = kandidat(); $('ansage').textContent = `Auf dem Schläger: ${t.r.voll}, ${t.p} Punkte`;
 }
 
 // ---------- Vergleich
@@ -136,8 +161,8 @@ function malDuell() {
   const d = wahl.map((i) => D.nachId.get(i) ?? null), kl = ['a', 'b', 'c'], arten = d.filter(Boolean).map((r) => r.art), glatt = arten.includes('innen'), mat = arten.some((a) => a !== 'innen');
   const metr = [...GLATT.filter((k) => glatt || !'fogb'.includes(k)), ...(mat ? ['x', 'u'] : [])];
   const W = (id, k, name, f, m) => zeile('d-' + id, k, name, d.map((r) => (r ? f(r) : '')), m && d.map((r, i) => r && [kl[i], roh(r, k)]), d[2] ? 3 : 2);
-  $('duell').style.setProperty('--zs', d.map((r) => (r ? 'var(--s)' : '44px')).join(' '));
-  $('duell').innerHTML = `<div class="slots"><p>${D.bewertet.length > 1 ? `Graue Striche: alle ${tsd(D.bewertet.length)} bewerteten Beläge` : ''}</p>${d.map((r, i) => `<div class="slot${r ? '' : ' leer'}">${r ? `<i class="mk ${kl[i]}"></i>${esc(r.marke)}<b>${esc(r.name)}</b>` : '+'}<select id="slot${i}" aria-label="${['Erster', 'Zweiter', 'Dritter'][i]} Belag"><option value="">kein Belag</option>${gruppen(r?.id)}</select></div>`).join('')}</div>`
+  $('duell').style.setProperty('--zs', d.map((r) => (r ? 'var(--s)' : '0px')).join(' '));
+  $('duell').innerHTML = `<div class="slots"><p>${D.bewertet.length > 1 ? `Graue Striche: alle ${tsd(D.bewertet.length)} bewerteten Beläge` : ''}</p>${d.map((r, i) => `<div class="slot${r ? '' : ' leer'}">${r ? `<i class="mk ${kl[i]}"></i>${esc(r.marke)}<b>${esc(r.name)}</b>` : `${['Ersten', 'Zweiten', 'Dritten'][i]} Belag dazunehmen`}<select id="slot${i}" aria-label="${['Erster', 'Zweiter', 'Dritter'][i]} Belag"><option value="">kein Belag</option>${gruppen(r?.id)}</select></div>`).join('')}</div>`
     + (E.v.genug ? W('pv', 'p', 'Passt zur Vorhand', (r) => E.v.pkt.get(r) ?? '–') + W('pr', 'q', 'Passt zur Rückhand', (r) => E.r.pkt.get(r) ?? '–') : '')
     + metr.map((k) => W(k, k, NAMEN[k], (r) => zahl(roh(r, k)), 1)).join('') + W('n', 'n', 'Bewertungen', (r) => tsd(r.n))
     + W('nr', 'nr', 'ITTF-Nummer', (r) => `<span class="z klein" style="padding:0">${r.zugelassen ? esc(r.nr || 'ohne') : 'entfallen'}</span>`);
@@ -160,7 +185,7 @@ function malListe() {
     return Number.isNaN(x) || Number.isNaN(y) ? Number.isNaN(x) - Number.isNaN(y) || b.n - a.n || a.voll.localeCompare(b.voll, 'de') : (x - y) * sortR || b.n - a.n || a.voll.localeCompare(b.voll, 'de');
   });
   const mitWerten = l.some((r) => r.n);
-  $('lk').hidden = $('listentext').hidden = !mitWerten; $('lk').dataset.r = sortR;
+  $('lk').hidden = !mitWerten; $('lk').dataset.r = sortR;
   $('lk').innerHTML = '<span></span>' + sp.map(([x, n]) => `<button type="button" data-s="${x}" aria-pressed="${sortK === x}">${n}</button>`).join('');
   $('anz').textContent = !D.da ? '' : an || l.length === p.length ? mehrzahl(l.length, 'Belag', 'Beläge') : `${tsd(l.length)} gezeigt, ${tsd(p.length - l.length)} weitere im Register`;
   const sperre = (r) => (r.zugelassen ? '' : '<span class="fehlt">Nicht mehr auf der ITTF-Liste</span>');
@@ -186,37 +211,37 @@ function malErklaerung() {
 // ---------- Startseite
 const punkteReihe = (n) => `<span class="pips" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i${i < n ? ' class="an"' : ''}></i>`).join('')}</span>`;
 function malStart() {
-  $('cta').textContent = Object.keys(ant).length ? 'Finder fortsetzen' : 'Finder starten';
+  $('cta').textContent = Object.keys(ant).length ? 'Fragebogen fortsetzen' : 'Fragebogen starten';
   if (!$('ssuche')) { $('srufsuche').innerHTML = suchHtml('ssuche', 'Dein Belag', '', 'z. B. Tenergy 05'); suchfeld('ssuche', () => (D.da ? D.alle.filter((r) => r.id > 0) : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; }); }
   if (!D.da) return;
   const fast = D.alle.filter((r) => r.id > 0 && r.m && !genug(r)).sort((x, y) => y.n - x.n).slice(0, 6), top = D.alle.filter(genug).sort((x, y) => y.n - x.n).slice(0, 6);
   const reihe = (r, rechts) => `<li><a href="#bewerten/${r.id}"><span><b>${esc(r.name)}</b>${esc(r.marke)}</span>${rechts}</a></li>`;
   $('stimmen').innerHTML = (fast.length ? `<div class="gruppe"><h2>Hier fehlen noch Stimmen</h2><p class="mut">Ab 6 Bewertungen taucht ein Belag in der Liste und im Finder auf.</p><ul class="reihe6">${fast.map((r) => reihe(r, `<span class="rest">${punkteReihe(r.n)}noch ${6 - r.n}</span>`)).join('')}</ul></div>` : '')
     + (top.length ? `<div class="gruppe"><h2>Am häufigsten bewertet</h2><ul class="reihe6">${top.filter((r) => r.id > 0).map((r) => reihe(r, `<span class="rest">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}</span>`)).join('')}</ul></div>` : '')
-    + `<div class="gruppe frei"><h2>${tsd(D.alle.filter((r) => r.id > 0 && r.zugelassen).length)} Beläge, ein Register</h2><p>Noppen innen, kurze und lange Noppen, Anti: Hier steht jeder Belag, der im Punktspiel erlaubt ist. ${D.alle.some((r) => r.m) ? `Mitglieder haben schon ${mehrzahl(D.alle.reduce((s, r) => s + r.m, 0), 'Bewertung', 'Bewertungen')} abgegeben.` : 'Bewertet hat hier noch niemand. Gib die erste Stimme ab.'}</p><a class="btn zwei" href="#vergleich">Beläge durchsuchen</a></div>`;
+    + `<div class="gruppe frei"><h2>${tsd(D.alle.filter((r) => r.id > 0 && r.zugelassen).length)} Beläge, ein Register</h2><p>Noppen innen, kurze und lange Noppen, Anti: Hier steht jeder Belag, der im Punktspiel erlaubt ist. ${D.alle.some((r) => r.m) ? `Mitglieder haben schon ${mehrzahl(D.alle.reduce((s, r) => s + r.m, 0), 'Bewertung', 'Bewertungen')} abgegeben.` : 'Von den Mitgliedern hat noch niemand bewertet. Gib die erste Stimme ab.'}</p><a class="btn zwei" href="#vergleich">Beläge durchsuchen</a></div>`;
 }
 function malBasis() {
-  $('basisweg').hidden = !D.basis?.length;
-  $('basistext').textContent = D.basis?.length ? `Du hast Startwerte für ${tsd(D.basis.length)} Beläge geladen. Sie liegen nur in diesem Browser, niemand sonst sieht sie. Bewertungen der Mitglieder fließen in dieselben Durchschnitte ein, gewichtet nach der Zahl der Bewertungen.` : 'Hast du schon Werte zu Belägen gesammelt, lade sie hier als Grundlage. Die Bewertungen der Mitglieder kommen dann auf derselben Skala dazu. Die Datei bleibt in deinem Browser und wird nicht hochgeladen.';
+  const n = D.basis.length;
+  $('basistext').hidden = !n;
+  $('basistext').textContent = `Grundlage sind Startwerte zu ${tsd(n)} Belägen aus vielen Spielerbewertungen. Deine Bewertung kommt auf derselben Skala dazu, gewichtet nach der Zahl der Stimmen. Die Startwerte sind nur zu sehen, solange diese Seite nicht öffentlich ist.`;
 }
-$('basisdatei').onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  try { let d; try { d = JSON.parse(await f.text()); } catch { d = {}; } ladeBasis(d); $('basismeld').textContent = 'Startwerte geladen. Finder, Vergleich und Liste rechnen jetzt damit.'; } catch (x) { $('basismeld').textContent = x.message; }
-};
-$('basisweg').onclick = () => { ladeBasis(null); $('basismeld').textContent = 'Startwerte entfernt.'; };
 
 // ---------- Ansichten
 const TABS = ['start', 'fragen', 'ergebnis', 'vergleich', 'bewerten', 'erklaerung'];
-export const rauf = (el) => { const y = el.getBoundingClientRect().top + scrollY - (el === $('main') ? verdeckt() : 0); if (scrollY > y) scrollTo(0, Math.max(0, y)); };
+const rauf = (el) => { const y = el.getBoundingClientRect().top + scrollY; if (scrollY > y) scrollTo(0, Math.max(0, y)); };
 let konto; // Anmeldung und Bewertung werden erst geladen, wenn man sie braucht
 const holeKonto = () => (konto ??= import('./konto.js').then((m) => (m.start(), m)).catch((e) => { konto = null; console.error(e); $('bewertung').innerHTML = '<p>Die Anmeldung lässt sich gerade nicht laden. Lade die Seite bitte neu.</p>'; }));
 const ort = () => { const [t, id] = location.hash.slice(1).split('/'); return [TABS.includes(t) ? t : 'start', +id || null]; };
 function mal() {
   const [t] = ort();
   if (t === 'start') malStart(); if (t === 'ergebnis') malErg(); if (t === 'vergleich') { malDuell(); malListe(); } if (t === 'erklaerung') malErklaerung();
+  if (t === 'bewerten') klebe({ auf: $('platz-bew'), belag: D.nachId.get(ort()[1]) ?? null });
 }
-const zeig = (ev) => (ev && document.startViewTransition && !matchMedia('(prefers-reduced-motion:reduce)').matches ? document.startViewTransition(() => wechsle(ev)) : wechsle(ev));
+const zeig = (ev) => {
+  if (!ev || !document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) return wechsle(ev);
+  const u = document.startViewTransition(() => wechsle(ev));
+  for (const x of [u.ready, u.finished]) x.catch(() => {}); // abgebrochene Übergänge sind kein Fehler
+};
 function wechsle(ev) {
   const [t, id] = ort();
   document.body.dataset.tab = t;
@@ -224,7 +249,7 @@ function wechsle(ev) {
   document.querySelectorAll('nav a').forEach((a) => (a.hash === '#' + t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   $('zumd').hidden = true; mal();
   if (t === 'bewerten') holeKonto().then((m) => m?.zeig(id));
-  if (ev) t === 'start' ? scrollTo(0, 0) : rauf(t === 'ergebnis' ? $('tisch') : $('main'));
+  if (ev) scrollTo(0, 0);
 }
 const geh = (n) => { schritt = n; sichere(K_ANT, { ant, schritt }); malFragen(); rechne(); rauf($('main')); $('titel').focus({ preventScroll: true }); };
 const setze = (k, i, m, an) => { if (m) { const a = new Set(ant[k] || []); an ? a.add(i) : a.delete(i); if (a.size) ant[k] = [...a]; else delete ant[k]; } else if (an) ant[k] = i; else delete ant[k]; };
@@ -243,7 +268,13 @@ $('zur').onclick = () => geh(schritt - 1);
 $('vor').onclick = () => { if (schritt === LETZT) location.hash = 'ergebnis'; else geh(schritt + 1); };
 $('leeren').onclick = async () => { if (await rueckfrage('Alle Antworten löschen?', 'Danach beginnst du den Finder von vorn. Deine Bewertungen bleiben.', 'Antworten löschen', 'Antworten behalten')) { for (const k in ant) delete ant[k]; geh(0); } };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-e]'); if (!b) return; const id = b.dataset.e, auf = !offen.has(id); auf ? offen.add(id) : offen.delete(id); b.setAttribute('aria-expanded', auf); b.parentNode.querySelector('.erkl').hidden = !auf; });
-$('erg').addEventListener('click', (e) => { const s = e.target.dataset?.v; if (!s) return; const t = E[s].top.map((x) => x.r.id), a = E[s].p.akt?.id; wahl = [t[0] ?? null, t[1] ?? null, a ?? t[2] ?? null]; location.hash = 'vergleich'; });
+$('erg').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-n]'), w = e.target.closest('[data-seite]');
+  if (k) return waehle(+k.dataset.n);
+  if (w) { if (w.dataset.seite !== seite) { seite = w.dataset.seite; malSeite(); } return; }
+  const s = e.target.dataset?.v; if (!s) return; const t = E[s].top.map((x) => x.r.id), a = E[s].p.akt?.id; wahl = [t[0] ?? null, t[1] ?? null, t[2] ?? a ?? null]; location.hash = 'vergleich';
+});
+$('platz-erg').addEventListener('click', () => waehle(nummer[seite] + 1));
 $('duell').addEventListener('change', (e) => { const i = +e.target.id.slice(4), n = +e.target.value || null, j = n ? wahl.indexOf(n) : -1; if (j >= 0 && j !== i) { if (wahl[i]) { wahl[j] = wahl[i]; wahl[i] = n; } } else wahl[i] = n; malDuell(); malListe(); $('slot' + i)?.focus(); });
 $('alleerk').onclick = () => { const b = $('alleerk'), an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); b.textContent = an ? 'Erklärungen ausblenden' : 'Metriken erklären'; for (const x of $('duell').querySelectorAll('[data-e]')) an ? offen.add(x.dataset.e) : offen.delete(x.dataset.e); malDuell(); };
 for (const i of ['q', 'marke', 'art', 'alle']) $(i).addEventListener('input', () => { zeige = 20; if (i === 'alle') { sichere(K_ALLE, $('alle').checked); malDuell(); } malListe(); });
@@ -251,7 +282,7 @@ $('alle').checked = !!lade(K_ALLE);
 $('sort').onchange = () => { sortK = $('sort').value; sortR = AUF[sortK] || -1; zeige = 20; malListe(); };
 $('lk').onclick = (e) => { const k = e.target.dataset?.s; if (!k) return; if (k === sortK) sortR *= -1; else { sortK = k; sortR = AUF[k] || -1; } zeige = 20; malListe(); };
 $('mehr').onclick = () => { zeige += 40; malListe(); };
-$('zumd').onclick = () => { $('zumd').hidden = true; rauf($('main')); };
+$('zumd').onclick = () => { $('zumd').hidden = true; rauf($('s-vergleich')); };
 $('liste').addEventListener('click', (e) => {
   const d = e.target.dataset ?? {};
   if (d.alle) { $('alle').checked = true; sichere(K_ALLE, true); malDuell(); malListe(); return; }
@@ -263,9 +294,6 @@ $('liste').addEventListener('click', (e) => {
   if (!wahl.some(Boolean)) wahl = [n, null, null];
   malDuell(); malListe(); $('zumd').hidden = false;
 });
-
-// Der Glanz auf dem Gummi folgt dem Zeiger.
-$('tisch').addEventListener('pointermove', (e) => { const b = e.target.closest('.blatt'); if (!b || e.pointerType !== 'mouse') return; b.style.setProperty('--gx', e.offsetX / b.offsetWidth * 100 + '%'); b.style.setProperty('--gy', e.offsetY / b.offsetHeight * 100 + '%'); });
 
 // ---------- Start: der Fragebogen steht sofort, die Beläge kommen nach.
 beiAenderung(() => { rechne(); mal(); });

@@ -12,8 +12,6 @@ export const rueckfrage = (titel, text, ja, nein) => new Promise((fertig) => {
   $('dtitel').textContent = titel; $('dtext').textContent = text; $('dja').textContent = ja; $('dnein').textContent = nein; d.returnValue = '';
   d.addEventListener('close', () => fertig(d.returnValue === 'ja'), { once: true }); d.showModal();
 });
-// Bis hierhin verdeckt die Kopfleiste den Inhalt. Auf dem Handy steht die Navigation unten.
-export const verdeckt = () => (matchMedia('(min-width:860px)').matches ? $('leiste').offsetHeight : 0);
 // Suche ohne Rücksicht auf Akzente, Großschreibung und Satzzeichen
 export const flach = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss');
 const eng = (s) => flach(s).replace(/[^a-z0-9]/g, '');

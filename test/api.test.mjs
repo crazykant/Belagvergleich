@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
+import { packe } from '../startwerte.mjs';
 import { umgebung } from './ersatz.mjs';
 
 for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreiber']]) describe(`Schnittstellen (${treiber}, ${kontext})`, () => {
@@ -102,6 +103,22 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   it('räumt auf, wenn ein Konto im Dashboard gelöscht wird', async () => {
     const id = u.dienst.finde('anna@example.com').id; await u.ereignis('identity', 'userDeleted', { user: { id } });
     assert.equal((await u.db.query('select count(*)::int as n from nutzer where id = $1', [id])).rows[0].n, 0);
+  });
+  it('zeigt Startwerte nur, solange die Seite verschlossen ist', async () => {
+    const einer = { marke: 'Donic', name: 'BlueGrip S2', nr: '1-234', n: 15, werte: { t: 8.9, s: 9.2, k: 8.4, h: 6, o: 4.5 } };
+    const frisch = async (seite) => { const x = await umgebung({ treiber, kontext }); x.extern.set(O, seite); const a = await x.rufe('api', new Request(O + '/api/basis')); const d = await a.json(); await x.ende(); return [a, d.liste]; };
+    delete process.env.STARTWERTE; assert.deepEqual((await ruf('basis')).d, { liste: [] });
+    process.env.STARTWERTE = packe([einer, { ...einer, name: 'Alt', zugelassen: false }]);
+    try {
+      u.zustand.besitzer = true; const r = await ruf('basis'); u.zustand.besitzer = false;
+      assert.equal(r.h.get('cache-control'), 'no-store'); assert.equal(r.h.get('netlify-cdn-cache-control'), null);
+      assert.deepEqual(r.d.liste[0], { ...einer, art: 'innen', zugelassen: true }); assert.equal(r.d.liste[1].zugelassen, false);
+      assert.equal((await frisch(() => new Response(null, { status: 302, headers: { location: 'https://app.netlify.com/edge-access?x=1' } })))[1].length, 2);
+      assert.equal((await frisch(() => new Response('', { status: 401 })))[1].length, 2);
+      assert.equal((await frisch(() => new Response('Seite')))[1].length, 0);
+      assert.equal((await frisch(() => new Response(null, { status: 301, headers: { location: O + '/start' } })))[1].length, 0);
+      assert.equal((await frisch(() => { throw new Error('kein Netz'); }))[1].length, 0);
+    } finally { delete process.env.STARTWERTE; }
   });
   it('kennt keine anderen Adressen', async () => { assert.equal((await ruf('gibtsnicht')).s, 404); });
 });
