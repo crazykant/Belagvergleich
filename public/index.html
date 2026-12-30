@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-gross.png">
 <link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Wer mit #fragen oder #ergebnis kommt, soll nicht erst die Startseite aufblitzen sehen. Die Prüfsumme dieses Skripts steht in netlify.toml. -->
-<script>document.documentElement.className=/^#(?!start$|.*_token=)./.test(location.hash)?'js tiefer':'js'</script>
+<script>document.documentElement.className=/^#(?!start$)./.test(location.hash)?'js tiefer':'js'</script>
 <link rel="stylesheet" href="stil.css">
 </head>
 <body data-tab="start">

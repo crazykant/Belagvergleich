@@ -16,8 +16,8 @@ export function wandere(a, el) {
   else if (a.left !== b.left) spiele(el, { transform: [`translateX(${a.left - b.left}px) scaleX(${a.width / b.width})`, 'none'] }, 200, { pseudoElement: '::after' });
 }
 
-// Nadeln auf den Streifen laufen vom alten zum neuen Wert. So sieht man beim Belagwechsel, was mehr und was weniger wird.
-// Beim ersten Mal starten sie in der Mitte des Streifens.
+// Nadeln im Hügel laufen vom alten zum neuen Wert. So sieht man beim Belagwechsel, was mehr und was weniger wird.
+// Beim ersten Mal starten sie in der Mitte.
 const jede = (kasten, f) => { for (const m of kasten.querySelectorAll('.m')) m.querySelectorAll('.pin').forEach((p, i) => f(p, m.firstElementChild.dataset.e.replace(/^[vr]-/, '') + i)); };
 export function nadeln(kasten) {
   const alt = new Map(); if (!ruhig()) jede(kasten, (p, k) => { const l = lage(p); if (l.width) alt.set(k, l.left); });
@@ -27,6 +27,13 @@ export function nadeln(kasten) {
     jede(kasten, (p, k) => { const l = lage(p); if (!l.width) return; if (p.parentNode !== letzte) { letzte = p.parentNode; reihe++; } const f = lage(letzte), x = (alt.get(k) ?? f.left + f.width / 2) - l.left; if (Math.abs(x) > 1) zuege.push([p, x, reihe]); });
     for (const [p, x, r] of zuege) spiele(p, { transform: [`translateX(${x}px)`, 'none'] }, 300, { delay: Math.min(200, r * 20), fill: 'backwards' });
   };
+}
+
+// Balken im Vergleich wachsen vom alten auf den neuen Wert, beim ersten Mal von links.
+const jeder = (kasten, f) => kasten.querySelectorAll('.sm').forEach((m, n) => m.querySelectorAll('.bahn i').forEach((i) => f(i, m.firstElementChild.dataset.e + i.dataset.x, n)));
+export function balken(kasten) {
+  const alt = new Map(); if (!ruhig()) jeder(kasten, (i, k) => alt.set(k, lage(i).width));
+  return () => { if (ruhig()) return; const zuege = []; jeder(kasten, (i, k, n) => { const b = lage(i).width, a = alt.get(k) ?? 0; if (b && Math.abs(a - b) > 1) zuege.push([i, a / b, n]); }); for (const [i, x, n] of zuege) spiele(i, { transform: [`scaleX(${x})`, 'none'] }, 300, { delay: Math.min(200, n * 20), fill: 'backwards' }); };
 }
 
 // Startseite: Was beim Scrollen ins Bild kommt, blendet einmal ein. Was beim Laden schon zu sehen ist, bleibt stehen.

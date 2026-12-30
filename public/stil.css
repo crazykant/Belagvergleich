@@ -1,7 +1,7 @@
 /* Die Seite ist ein Tisch von oben: Boden, weiße Linie, Tischfläche. Alle Bildlagen rechnen in Einheiten des Fotos (--e = eine Einheit).
    Rot ist immer Vorhand, Schwarz immer Rückhand. Eine Schrift, zwei Linienstärken wie auf dem Tisch. */
 @font-face{font-family:"Libre Franklin";src:url(fonts/libre-franklin.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{color-scheme:light;--tinte:#11181a;--grau:#546064;--haar:#d2d9da;--flaeche:#edf1f1;--rot:#d1001e;--schwarz:#1f2225;--tisch:#154f5e;--olive:#46532a;--holz:#f4d3a6;
+:root{color-scheme:light;--tinte:#11181a;--grau:#546064;--haar:#d2d9da;--flaeche:#edf1f1;--rot:#d1001e;--schwarz:#1f2225;--tisch:#154f5e;--olive:#46532a;--holz:#f4d3a6;--berg:#c3cdcf;
 --e:calc(100vw/1054);--boden:calc(130*var(--e));--band:calc(134*var(--e));--foto:url(bild/tisch-hoch.webp);--fotob:calc(1054*var(--e));--innen:0px;--rand:20px;--links:var(--rand);
 --aus:cubic-bezier(.16,1,.3,1);--ein:cubic-bezier(.7,0,.84,0)}
 @media(min-width:620px){:root{--e:calc(100vw/1900);--boden:calc(85*var(--e));--foto:url(bild/tisch-quer.webp);--fotob:calc(3064*var(--e));--innen:calc(231*var(--e));--rand:28px;--links:calc(var(--innen) + var(--rand))}}
@@ -143,23 +143,36 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .vorkauf{margin-top:56px}.vorkauf li{padding:14px 0;border-bottom:1px solid var(--haar)}.vorkauf ul{margin-top:14px;border-top:3px solid var(--tinte)}
 .worte{margin-top:20px}.zuwenig{margin-top:26px}.zuwenig .btn{margin-top:20px}
 
-/* Zahlen: Name, Werte, Streifen mit allen bewerteten Belägen. Ist die Spalte schmal, steht der Name über den Werten, sonst daneben.
-   Es zählt die Breite der Spalte, nicht die des Bildschirms. */
+/* Zahlen: Name mit Erklärung, daneben die Werte. Ist die Spalte schmal, steht der Name über den Werten. Es zählt die Breite der Spalte, nicht die des Bildschirms. */
 .tab,.worte,#duell{--s:68px;container-type:inline-size}.tab{margin-top:22px}.worte{--zs:repeat(2,minmax(80px,auto))}
 .tk,.m{display:grid;grid-template-columns:repeat(var(--sp,2),minmax(0,1fr));gap:0 10px}
-.tk{position:sticky;z-index:2;top:0;align-items:end;padding:10px 0 8px;border-bottom:3px solid var(--tinte);background:#fff;font-size:14px;font-weight:620;line-height:1.2;letter-spacing:-.01em}.tk span{hyphens:auto}.tk .mk{display:block;margin:0 0 5px}.tk>:first-child:empty{display:none}
+.tk{position:sticky;z-index:2;top:0;align-items:end;padding:10px 0 8px;border-bottom:3px solid var(--tinte);background:#fff;font-size:14px;font-weight:620;line-height:1.2;letter-spacing:-.01em}.tk .mk{display:block;margin:0 0 5px}.tk>:first-child:empty{display:none}
 .m{padding:3px 0 15px;border-bottom:1px solid var(--haar)}
 .mn{min-height:44px;padding:0;border:0;background:none;font:inherit;font-weight:620;text-align:left;color:inherit;cursor:pointer;white-space:nowrap}.m .mn{grid-column:1/-1}.mn:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
 .mn i{display:inline-block;margin-left:7px;font-style:normal;font-weight:560;font-size:13px;color:var(--grau)}.mn[aria-expanded=true] i{color:var(--tinte)}
-.z{margin-top:-4px;font-size:21px;line-height:1.3;font-weight:760;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.z small{font-size:14px;font-weight:430;letter-spacing:0;color:var(--grau)}.z .klein{font-size:15px;font-weight:560;letter-spacing:0}.worte .z{font-size:17px}
-.feld{position:relative;grid-column:1/-1;height:calc(var(--n)*15px);margin:7px 0 0}.feld svg{position:absolute;inset:0;width:100%;height:100%}.feld path{fill:none;stroke:#aeb9bb;stroke-width:1.2;vector-effect:non-scaling-stroke}
-.zone{position:absolute;top:0;bottom:0;background:var(--holz)}.pin{position:absolute;width:7px;height:15px;margin-left:-3.500px;background:var(--rot)}
-.mk{display:inline-block;width:11px;height:11px;background:var(--rot)}.pin.r,.mk.r,.pin.b,.mk.b{background:var(--schwarz)}.pin.j,.mk.j{background:#fff;box-shadow:inset 0 0 0 2.500px var(--tinte)}.pin.c,.mk.c{background:var(--tisch)}.mk.w{background:var(--holz)}
+.z{margin-top:-4px;font-size:21px;line-height:1.3;font-weight:760;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.z .klein{font-size:15px;font-weight:560;letter-spacing:0}.worte .z{font-size:17px}
+.mk{display:inline-block;width:11px;height:11px;background:var(--rot)}.mk.r,.mk.b{background:var(--schwarz)}.mk.j{background:#fff;box-shadow:inset 0 0 0 2.500px var(--tinte)}.mk.c{background:var(--tisch)}.mk.w{background:var(--holz)}.mk.alle{background:var(--berg)}
 .erkl{grid-column:1/-1;margin:8px 0 6px;max-width:44em;font-size:16px;line-height:1.5}
+.schild{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14.500px;line-height:1.35}.schild .mk{margin-right:7px}
 @container(min-width:440px){
  .tk,.m{grid-template-columns:minmax(0,1fr) var(--zs);gap:0 14px;align-items:baseline}.m{padding:9px 0 13px}.m .mn{grid-column:auto}
- .tk{position:static;padding-top:0;align-items:end;font-size:13.5px;font-weight:430}.tk>:first-child:empty{display:block}.tk span,.m .z{text-align:right}.tk .mk{margin-left:auto}.m .z{margin:0;font-size:20px}.worte .m .z{font-size:17px}.feld{margin:2px 0 3px}
+ .tk{position:static;padding-top:0;align-items:end;font-size:13.500px;font-weight:430}.tk>:first-child:empty{display:block}.tk span,.m .z{text-align:right}.tk .mk{margin-left:auto}.m .z{margin:0;font-size:20px}.worte .m .z{font-size:17px}
 }
+/* Ergebnis: alle bewerteten Beläge als Hügel, darin die Nadeln, am Fuß der Wunsch */
+.tab .schild{padding-bottom:11px;border-bottom:3px solid var(--tinte)}
+.m.bm{grid-template-columns:minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:5px 0 13px}.bm .mn{grid-column:1}.m.bm .z{margin:0;font-size:23px;text-align:right}.berg,.bm .lage{grid-column:1/-1}
+.berg{position:relative;height:60px}.berg svg{position:absolute;left:0;bottom:0;width:100%;height:48px}.berg path{fill:var(--berg)}
+.berg .zone{position:absolute;bottom:0;height:8px;background:var(--holz)}.pin{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.500px;background:var(--rot)}.pin:not(.j){z-index:1}.pin.r{background:var(--schwarz)}.pin.j{width:9px;margin-left:-4.500px;background:#fff;box-shadow:inset 0 0 0 2px var(--tinte)}
+.lage,.dazu2{font-size:14.500px;line-height:1.35;letter-spacing:-.005em;color:var(--grau)}.bm .lage{grid-row:3;grid-column:1;padding-top:7px}.dazu2{display:flex;gap:16px;justify-content:flex-end;grid-row:3;grid-column:2;padding-top:7px;white-space:nowrap;font-variant-numeric:tabular-nums}.dazu2 .mk{margin-right:6px}
+@container(min-width:560px){
+ .m.bm{grid-template-columns:minmax(0,218px) minmax(0,1fr) 54px;gap:0 20px;padding:10px 0 12px}.bm .mn{grid-row:1;align-self:end;min-height:36px;padding-top:12px}.bm .lage{grid-row:2;padding:0;align-self:start}.berg{grid-column:2;grid-row:1/3}.m.bm .z{grid-column:3;grid-row:1/3;align-self:end}.dazu2{grid-row:3;padding-top:6px}
+}
+/* Vergleich: je Belag ein Balken vom niedrigsten bis zum höchsten Wert, der helle Block ist der Wunsch */
+.m.sm{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:4px 0 17px}.sm .mn{grid-column:1}.soll{font-size:15px;color:var(--grau);font-variant-numeric:tabular-nums}
+.bahnen{position:relative;grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:4px 10px;align-items:center}.bahnen b{font-size:19px;font-weight:780;letter-spacing:-.02em;line-height:1.1;text-align:right;font-variant-numeric:tabular-nums}
+.bahn{height:15px;background:var(--flaeche)}.bahn i{display:block;height:100%;background:var(--rot);transform-origin:0 50%}.bahn .b{background:var(--schwarz)}.bahn .c{background:var(--tisch)}
+.marken{position:absolute;left:0;right:52px;top:-4px;bottom:-4px}.marken i{position:absolute;top:0;bottom:0;width:10px;margin-left:-5px;background:var(--holz);box-shadow:inset 0 0 0 1.500px var(--tinte)}
+.wer2{display:inline-flex;gap:14px}.wer2 button{min-height:44px;padding:0;border:0;background:none;font:inherit;color:var(--grau);cursor:pointer}.wer2 [aria-pressed=true]{color:var(--tinte);font-weight:720;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.25em}
 
 /* Rechenweg unter dem Vorschlag */
 .rechnung{margin-top:24px;border:solid var(--tinte);border-width:3px 0 1px}.rechnung summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;font-size:18px;font-weight:720;letter-spacing:-.015em;line-height:1.25;cursor:pointer;list-style:none}.rechnung summary::-webkit-details-marker{display:none}.rechnung summary:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
@@ -176,7 +189,7 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 /* Vergleich und Liste */
 #duell{margin-top:32px}#duell>p{max-width:36em}#duell>.btn{margin-top:22px}
 /* Jeder Belag hat eine Spalte, seine Werte stehen genau darunter. Beim Scrollen bleiben die Namen oben stehen. */
-.dg{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:0 3px}.dg>p,.dg>.m{grid-column:1/-1}.dg>p{margin:14px 0 8px}.dg>.m{gap:0 3px}.dg>.m .z{padding-left:0}
+.dg{display:grid;grid-template-columns:repeat(var(--sp),minmax(0,1fr));gap:0 3px}.dg>.m,.dg>.lesart{grid-column:1/-1}.lesart{align-items:center;margin:14px 0 8px;color:var(--grau)}.dg>.m{gap:0 3px}.dg>.m .z{padding-left:0}
 .slot{position:sticky;z-index:3;top:-46px;display:flex;flex-direction:column;justify-content:flex-end;min-height:108px;padding:14px 6px 11px 12px;color:#fff;background:url(bild/belag-rot.webp) 50% 40%/150% auto;box-shadow:0 0 0 3px #fff;font-size:14px;line-height:1.25}.slot.b{background-image:url(bild/belag-schwarz.webp)}.slot.c{background:var(--tisch)}
 .slot b{display:block;margin-top:1px;font-size:clamp(15.500px,4.4vw,17px);font-weight:830;letter-spacing:-.035em;line-height:1.05;overflow-wrap:break-word;hyphens:auto}
 #duell[style*="--sp: 2"] .slot b,#duell[style*="--sp:2"] .slot b,#duell[style*="--sp: 1"] .slot b{font-size:clamp(20px,6vw,30px);letter-spacing:-.04em}
@@ -188,7 +201,8 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 @container(min-width:440px){.dg>.m{gap:0 14px}.slot{padding:16px 34px 14px 16px;top:-50px;min-height:124px}#duell .slot b{font-size:clamp(20px,2.6vw,30px)}}
 @container(min-width:900px){
  .dg{grid-template-columns:repeat(3,minmax(0,1fr))}#duell .slot,#duell .slot.leer{position:relative;top:0;grid-column:auto;min-height:190px;margin:0;padding:22px 46px 20px 22px;font-size:15px}#duell .slot b{font-size:clamp(24px,2.4vw,36px);line-height:1.02}.slot.leer{align-items:center}.slot::after{right:18px;top:24px;width:14px;height:8px}
- .dg>.m{grid-template-columns:minmax(170px,1.1fr) minmax(0,3fr) var(--zs);align-items:center;padding:6px 0}.dg .feld{grid-column:2;grid-row:1;margin:0}.dg .m.ohne .mn{grid-column:1/3}.dg>.m .z:not(:has(.klein)){font-size:23px}
+ .dg>.m{grid-template-columns:minmax(0,1fr) var(--zs);align-items:center;padding:6px 0}.dg>.m .z:not(:has(.klein)){font-size:23px}
+ .dg>.m.sm{grid-template-columns:minmax(190px,1fr) minmax(0,4fr);gap:0 28px;padding:11px 0 13px}.sm .soll{grid-row:2;align-self:start}.sm .mn{align-self:end;min-height:34px}.sm .bahnen{grid-column:2;grid-row:1/3}.dg>.m.sm>.erkl{grid-column:1/-1}
 }
 @media(min-width:1000px){#duell{--s:96px}}
 .filter{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px;margin-top:28px}.filter label:first-child,.filter label:last-child{grid-column:1/-1}.filter label{font-size:15px;min-width:0}
@@ -215,6 +229,7 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .meine{margin-top:12px;border-top:3px solid var(--tinte)}.meine li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 20px;padding:14px 0;border-bottom:1px solid var(--haar)}.meine li div{flex:1 1 220px}.meine b{display:block;font-size:20px;font-weight:760;letter-spacing:-.025em}.meine span{font-size:15px;color:var(--grau)}.meine .btn{min-height:48px;padding:8px 18px;font-size:16px}
 .hin{margin-top:40px;padding-top:12px;border-top:1px solid var(--haar)}.hin a{display:inline-block;padding:8px 0;font-weight:620}.wer{margin-bottom:18px}.wer b{display:block;font-size:clamp(24px,2vw,30px);font-weight:800;letter-spacing:-.03em;line-height:1.2}
 #bewertung .rechnung{margin-top:0;border-top-width:1px;border-bottom:0;border-color:var(--haar)}#bewertung .rechnung:last-child{border-bottom:1px solid var(--haar)}#bewertung h3+.rechnung{margin-top:12px;border-top:3px solid var(--tinte)}#bewertung .rechnung>.btn{margin:0 0 24px}#bewertung .rechnung .form{margin:4px 0 26px}
+.betreff{margin-top:18px!important;padding-bottom:12px;border-bottom:3px solid var(--tinte)}.brief{border:1px solid var(--haar);border-top:0}
 .falle{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .rb p+p{margin-top:8px}.wert{padding:20px 0 18px;border-bottom:1px solid var(--haar)}.wert b{font-size:clamp(20px,1.6vw,23px);font-weight:780;letter-spacing:-.025em}.rb+div{margin-top:22px;border-top:3px solid var(--tinte)}
 .elf{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;margin-top:14px}.elf label{position:relative;display:grid;place-items:center;min-height:48px;background:var(--flaeche);font-size:18px;font-weight:620;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .1s,color .1s,transform .1s var(--aus)}.elf label:hover{background:var(--haar)}.elf input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}

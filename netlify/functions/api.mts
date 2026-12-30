@@ -1,24 +1,15 @@
 import type { Config, Context } from '@netlify/functions'
-import { admin, verifyRequestOrigin } from '@netlify/identity'
 import { purgeCache } from '@netlify/cache'
+import { Fehler, eigeneSeite, lies, privat, verschlossen, type Zeile } from '../lib/anfrage.mts'
+import { abmelden, anmelden, bestaetigen, nochmal, passwort, registrieren, vergessen } from '../lib/anmeldung.mts'
 import { sql } from '../lib/db.mts'
-import { anlegen, konto, nameFrei, nameGueltig, type Konto } from '../lib/konto.mts'
+import { geloescht, konto, nameFrei, nameGueltig, verlaengert, type Konto } from '../lib/konto.mts'
 import { gewichte, startwerte, werte } from '../lib/werte.mts'
 import { ARTEN, METRIKEN, bogenFuer } from '../../public/metriken.js'
-import { nameMangel } from '../../public/regeln.js'
 import { URTEILE, gueltig } from '../../public/motor.js'
-
-type Kuerzel = keyof typeof METRIKEN
-type Zeile = Record<string, any>
 
 // So viele neue Bewertungen darf ein Konto in 24 Stunden abgeben. Ändern geht immer.
 const NEU_PRO_TAG = 40
-
-class Fehler extends Error {
-  constructor(public status: number, text: string, public mehr: object = {}) { super(text) }
-}
-
-const privat = (daten: unknown, status = 200) => Response.json(daten, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
 
 // Öffentliche Antworten liegen im Zwischenspeicher von Netlify. Nach einer Änderung wird die passende Marke geleert.
 const oeffentlich = (daten: unknown, marke: string, frist: number) =>
@@ -47,57 +38,24 @@ async function register() {
 }
 
 // Die Startwerte dürfen nicht veröffentlicht werden. Deshalb gibt es sie nur, solange die ganze Seite hinter der Anmeldung bei Netlify liegt. Wird sie öffentlich, ist die Liste von selbst leer.
-let probe = { bis: 0, zu: false }
-async function verschlossen(context: Context): Promise<boolean> {
-  if (context.user) return true
-  if (probe.bis < Date.now()) {
-    let zu = false
-    try {
-      const ziel = context.site.url!
-      const a = await fetch(ziel, { redirect: 'manual', headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(4000) })
-      const weiter = a.headers.get('location')
-      zu = a.status === 401 || a.status === 403 || (a.status >= 300 && a.status < 400 && !!weiter && new URL(weiter, ziel).host !== new URL(ziel).host)
-    } catch (e) { console.error('Ob die Seite verschlossen ist, ließ sich nicht prüfen:', e) }
-    probe = { bis: Date.now() + 300_000, zu }
-  }
-  return probe.zu
-}
-
 const basis = async (context: Context) => ({ liste: Netlify.env.has('STARTWERTE') && (await verschlossen(context)) ? startwerte() : [] })
 
-async function angemeldet(): Promise<Konto> {
-  const k = await konto()
-  if (k === 'fremd') throw new Fehler(401, 'Bitte melde dich an.')
-  if (k === 'unbestaetigt') throw new Fehler(403, 'Bitte bestätige zuerst deine Mail-Adresse. Der Link steht in der Mail, die du nach der Registrierung bekommen hast.')
-  return k
-}
-
-async function mitName(): Promise<Konto> {
-  const k = await angemeldet()
-  if (!k.name) throw new Fehler(409, 'Dein Benutzername ist schon vergeben. Wähle bitte einen anderen.', { name: true })
+async function angemeldet(req: Request): Promise<Konto> {
+  const k = await konto(req)
+  if (!k) throw new Fehler(401, 'Bitte melde dich an.')
   return k
 }
 
 const meine = async (id: string) =>
-  (await sql`select belag, tempo, spin, kontrolle, stoerung, umkehr, haerte, klebrig, abstufung, bogen, gewicht, haltbar, geaendert::date::text as am from bewertungen where nutzer = ${id} order by geaendert desc`).map((z) => ({
+  (await sql`select belag, tempo, spin, kontrolle, stoerung, umkehr, haerte, klebrig, abstufung, bogen, gewicht, haltbar, (geaendert at time zone 'Europe/Berlin')::date::text as am from bewertungen where nutzer = ${id} order by geaendert desc`).map((z) => ({
     belag: z.belag, am: z.am, werte: Object.fromEntries(Object.entries(METRIKEN).filter(([, m]) => z[m.feld] != null).map(([k, m]) => [k, z[m.feld]])),
   }))
 
 const tests = async (id: string) =>
-  (await sql`select belag, seite, zufrieden, urteil::text as urteil, geaendert::date::text as am from rueckmeldungen where nutzer = ${id} order by geaendert desc`).map((z) => ({ ...z, urteil: JSON.parse(z.urteil) }))
-
-async function lies(req: Request): Promise<Zeile> {
-  const text = await req.text()
-  if (text.length > 2000) throw new Fehler(413, 'Die Anfrage ist zu groß.')
-  try {
-    const d = JSON.parse(text)
-    if (d && typeof d === 'object' && !Array.isArray(d)) return d
-  } catch {}
-  throw new Fehler(400, 'Die Anfrage war unvollständig. Lade die Seite neu und versuch es noch einmal.')
-}
+  (await sql`select belag, seite, zufrieden, urteil::text as urteil, (geaendert at time zone 'Europe/Berlin')::date::text as am from rueckmeldungen where nutzer = ${id} order by geaendert desc`).map((z) => ({ ...z, urteil: JSON.parse(z.urteil) }))
 
 async function bewerten(req: Request, context: Context) {
-  const k = await mitName(), d = await lies(req), belag = Number(d.belag)
+  const k = await angemeldet(req), d = await lies(req), belag = Number(d.belag)
   const b = Number.isInteger(belag) && belag > 0 && belag < 2 ** 31 ? (await sql`select art from belaege where id = ${belag}`)[0] : null
   if (!b) throw new Fehler(404, 'Diesen Belag gibt es im Register nicht.')
   const { pflicht, frei } = bogenFuer(b.art), w: Record<string, number | null> = {}
@@ -119,8 +77,8 @@ async function bewerten(req: Request, context: Context) {
   return privat({ belag, neu: !stand.schon, werte: (await werte(belag))[0] ?? null, meine: await meine(k.id) })
 }
 
-async function zurueckziehen(url: URL, context: Context) {
-  const k = await angemeldet(), belag = Number(url.searchParams.get('belag'))
+async function zurueckziehen(req: Request, url: URL, context: Context) {
+  const k = await angemeldet(req), belag = Number(url.searchParams.get('belag'))
   if (!Number.isInteger(belag) || belag < 1 || belag >= 2 ** 31) throw new Fehler(400, 'Es fehlt der Belag.')
   await sql`delete from bewertungen where nutzer = ${k.id} and belag = ${belag}`
   leeren(context, 'werte')
@@ -129,7 +87,7 @@ async function zurueckziehen(url: URL, context: Context) {
 
 // Rückmeldung nach dem Testen: wie zufrieden, was zu viel oder zu wenig war, und der Fragebogen, aus dem der Vorschlag kam.
 async function rueckmelden(req: Request, context: Context) {
-  const k = await mitName(), d = await lies(req), belag = Number(d.belag), seite = d.seite, zufrieden = d.zufrieden, urteil: Record<string, number> = {}
+  const k = await angemeldet(req), d = await lies(req), belag = Number(d.belag), seite = d.seite, zufrieden = d.zufrieden, urteil: Record<string, number> = {}
   const art = async (id: number) => (Number.isInteger(id) && id > 0 && id < 2 ** 31 ? (await sql`select art from belaege where id = ${id}`)[0]?.art : null)
   if ((await art(belag)) !== 'innen') throw new Fehler(404, 'Für diesen Belag gibt es keine Rückmeldung.')
   if (seite !== 'v' && seite !== 'r') throw new Fehler(400, 'Es fehlt die Schlägerseite.')
@@ -152,28 +110,23 @@ async function rueckmelden(req: Request, context: Context) {
   return privat({ neu: !stand.schon, tests: await tests(k.id), gewichte: await gewichte() })
 }
 
-async function rueckmeldungLoeschen(url: URL, context: Context) {
-  const k = await angemeldet(), belag = Number(url.searchParams.get('belag')), seite = url.searchParams.get('seite')
+async function rueckmeldungLoeschen(req: Request, url: URL, context: Context) {
+  const k = await angemeldet(req), belag = Number(url.searchParams.get('belag')), seite = url.searchParams.get('seite')
   if (!Number.isInteger(belag) || belag < 1 || belag >= 2 ** 31 || (seite !== 'v' && seite !== 'r')) throw new Fehler(400, 'Es fehlt der Belag oder die Seite.')
   await sql`delete from rueckmeldungen where nutzer = ${k.id} and belag = ${belag} and seite = ${seite}`
   leeren(context, 'werte')
   return privat({ tests: await tests(k.id), gewichte: await gewichte() })
 }
 
-const ich = async (k: Konto) => privat(k.name ? { name: k.name, mail: k.mail, seit: k.seit ?? new Date().toISOString().slice(0, 10), meine: await meine(k.id), tests: await tests(k.id) } : { name: null, mail: k.mail, wunsch: k.wunsch, meine: [], tests: [] })
-
-async function benennen(req: Request) {
-  const k = await angemeldet(), { name } = await lies(req)
-  if (k.name) return ich(k)
-  if (!nameGueltig(name)) throw new Fehler(400, nameMangel(name))
-  const neu = await anlegen(k.id, name)
-  if (!neu) throw new Fehler(409, 'Dieser Benutzername ist schon vergeben.', { name: true })
-  return ich({ ...k, name: neu })
+// Wer angemeldet ist. Bei jedem Besuch gilt die Anmeldung wieder 30 Tage.
+async function ich(req: Request) {
+  const k = await angemeldet(req)
+  return privat({ name: k.name, mail: k.mail, seit: k.seit, ...(k.betreiber && { betreiber: true }), meine: await meine(k.id), tests: await tests(k.id) }, 200, { 'Set-Cookie': verlaengert(req) })
 }
 
 // Alles, was zu einem Konto in der Datenbank steht, zum Herunterladen (Art. 15 und 20 DSGVO)
-async function daten() {
-  const k = await angemeldet()
+async function daten(req: Request) {
+  const k = await angemeldet(req)
   const [bewertungen, rueckmeldungen] = await Promise.all([
     sql`select b.marke, b.name, to_jsonb(w) - 'nutzer' - 'belag' as z from bewertungen w join belaege b on b.id = w.belag where w.nutzer = ${k.id} order by w.erstellt`,
     sql`select b.marke, b.name, to_jsonb(w) - 'nutzer' - 'belag' as z from rueckmeldungen w join belaege b on b.id = w.belag where w.nutzer = ${k.id} order by w.erstellt`,
@@ -183,24 +136,18 @@ async function daten() {
   return new Response(JSON.stringify(alles, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="belagfinder-meine-daten.json"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
 }
 
-// Löscht erst alle Bewertungen, Rückmeldungen und den Namen, danach das Konto bei Netlify. Schlägt der zweite Schritt fehl, kann man ihn wiederholen.
-async function kontoLoeschen(context: Context) {
-  const k = await angemeldet()
+// Mit dem Konto verschwinden Bewertungen, Rückmeldungen, Anmeldungen und Links, dafür sorgt die Datenbank.
+async function kontoLoeschen(req: Request, context: Context) {
+  const k = await angemeldet(req)
   await sql`delete from nutzer where id = ${k.id}`
   leeren(context, 'werte')
-  try {
-    await admin.deleteUser(k.id)
-  } catch (e) {
-    console.error('Konto bei Identity nicht gelöscht:', e)
-    throw new Fehler(502, 'Deine Bewertungen und Rückmeldungen sind gelöscht, die Anmeldung noch nicht. Versuch es in ein paar Minuten noch einmal.')
-  }
-  return privat({ geloescht: true })
+  return privat({ geloescht: true }, 200, { 'Set-Cookie': geloescht })
 }
 
 export default async (req: Request, context: Context) => {
   const url = new URL(req.url), weg = `${req.method} ${url.pathname.replace(/^\/api\//, '').replace(/\/$/, '')}`
   try {
-    if (req.method !== 'GET') verifyRequestOrigin(req)
+    if (req.method !== 'GET') eigeneSeite(req)
     switch (weg) {
       case 'GET register': return oeffentlich(await register(), 'register', 86400)
       case 'GET werte': {
@@ -210,21 +157,26 @@ export default async (req: Request, context: Context) => {
       case 'GET basis': return privat(await basis(context))
       case 'POST name': {
         const { name } = await lies(req)
-        return privat({ gueltig: nameGueltig(name), frei: nameGueltig(name) && (await nameFrei(name)) })
+        return privat({ gueltig: nameGueltig(name), frei: nameGueltig(name) && (await nameFrei(name, await verschlossen(context))) })
       }
-      case 'GET ich': return await ich(await angemeldet())
-      case 'GET daten': return await daten()
-      case 'POST ich': return await benennen(req)
-      case 'DELETE ich': return await kontoLoeschen(context)
+      case 'POST konto/neu': return await registrieren(req, context)
+      case 'POST konto/nochmal': return await nochmal(req, context)
+      case 'POST konto/bestaetigen': return await bestaetigen(req, context)
+      case 'POST konto/anmelden': return await anmelden(req)
+      case 'POST konto/abmelden': return await abmelden(req)
+      case 'POST konto/vergessen': return await vergessen(req, context)
+      case 'POST konto/passwort': return await passwort(req, context)
+      case 'GET ich': return await ich(req)
+      case 'GET daten': return await daten(req)
+      case 'DELETE ich': return await kontoLoeschen(req, context)
       case 'POST bewertung': return await bewerten(req, context)
-      case 'DELETE bewertung': return await zurueckziehen(url, context)
+      case 'DELETE bewertung': return await zurueckziehen(req, url, context)
       case 'POST rueckmeldung': return await rueckmelden(req, context)
-      case 'DELETE rueckmeldung': return await rueckmeldungLoeschen(url, context)
+      case 'DELETE rueckmeldung': return await rueckmeldungLoeschen(req, url, context)
     }
     throw new Fehler(404, 'Diese Adresse gibt es nicht.')
   } catch (e) {
     if (e instanceof Fehler) return privat({ fehler: e.message, ...e.mehr }, e.status)
-    if ((e as { status?: number })?.status === 403) return privat({ fehler: 'Die Anfrage kam nicht von dieser Seite.' }, 403)
     console.error(weg, e)
     return privat({ fehler: 'Das hat gerade nicht geklappt. Versuch es gleich noch einmal.' }, 500)
   }
