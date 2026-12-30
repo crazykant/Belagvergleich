@@ -3,7 +3,7 @@
 //   „zu viel“ und „zu wenig“ -> Startwert je Eigenschaft.
 // Vier Regeln halten das im Rahmen: erst ab 30 Rückmeldungen, höchstens 10 % je Runde, Bindung an die Werte von Hand (je weniger
 // Rückmeldungen, desto stärker) und neue Faktoren nur, wenn sie auch Rückmeldungen besser treffen, die beim Rechnen gefehlt haben.
-import { AB_RUECKMELDUNGEN, MEHR_IST_OK, NAMEN, START, alsSeite, gueltig, profil, rechenweg } from '../../public/motor.js'
+import { AB_RUECKMELDUNGEN, MEHR_IST_OK, NAMEN, START, alsSeite, gueltig, profil, rechenweg, vergleichsbelag } from '../../public/motor.js'
 import { flach } from '../../public/werte.js'
 import { sql } from './db.mts'
 import { belagliste, gewichte } from './werte.mts'
@@ -113,6 +113,8 @@ export function runde(liste: Rueckmeldung[], jetzt: Stand): { stand: Stand | nul
 }
 
 // ---------- Mit der Datenbank
+// Der Belag vor dem Test, bei zu wenig Bewertungen mit der Einschätzung, die der Spieler damals abgegeben hat
+const mitWerten = (r: any, eigen?: Satz): Belag | null => { const a = r && vergleichsbelag(r, { eigen: eigen && { [r.id]: eigen } }); return a?.v.t != null ? a : null }
 export async function nachstellen() {
   const zeilen = await sql`select belag, zufrieden, urteil::text as urteil, antworten::text as antworten, vorher, vorher_name from rueckmeldungen order by erstellt, nutzer, belag, seite`
   const jetzt = await gewichte()
@@ -120,7 +122,7 @@ export async function nachstellen() {
   const alle = await belagliste(), nachId = new Map(alle.map((r) => [r.id, r])), nachName = new Map(alle.map((r) => [flach(r.voll), r]))
   const liste = zeilen.flatMap((z): Rueckmeldung[] => {
     const belag = nachId.get(z.belag) as Belag | undefined, vorher = (nachId.get(z.vorher) ?? nachName.get(flach(z.vorher_name ?? ''))) as Belag | undefined, antworten = JSON.parse(z.antworten)
-    return belag?.art === 'innen' && belag.v.t != null && gueltig(antworten) ? [{ antworten, belag, vorher: vorher?.v.t != null && vorher.art === 'innen' ? vorher : null, zufrieden: z.zufrieden, urteil: JSON.parse(z.urteil) }] : []
+    return belag?.art === 'innen' && belag.v.t != null && gueltig(antworten) ? [{ antworten, belag, vorher: mitWerten(vorher, antworten.eigen), zufrieden: z.zufrieden, urteil: JSON.parse(z.urteil) }] : []
   })
   const { stand, bericht } = runde(liste, jetzt)
   if (stand) await sql`insert into gewichte (faktor, start, rueckmeldungen, bericht) values (${JSON.stringify(stand.faktor)}::jsonb, ${JSON.stringify(stand.start)}::jsonb, ${liste.length}, ${bericht})`

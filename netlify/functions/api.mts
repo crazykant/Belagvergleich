@@ -5,6 +5,7 @@ import { sql } from '../lib/db.mts'
 import { anlegen, konto, nameFrei, nameGueltig, type Konto } from '../lib/konto.mts'
 import { gewichte, startwerte, werte } from '../lib/werte.mts'
 import { ARTEN, METRIKEN, bogenFuer } from '../../public/metriken.js'
+import { nameMangel } from '../../public/regeln.js'
 import { URTEILE, gueltig } from '../../public/motor.js'
 
 type Kuerzel = keyof typeof METRIKEN
@@ -159,15 +160,27 @@ async function rueckmeldungLoeschen(url: URL, context: Context) {
   return privat({ tests: await tests(k.id), gewichte: await gewichte() })
 }
 
-const ich = async (k: Konto) => privat(k.name ? { name: k.name, mail: k.mail, meine: await meine(k.id), tests: await tests(k.id) } : { name: null, mail: k.mail, wunsch: k.wunsch, meine: [], tests: [] })
+const ich = async (k: Konto) => privat(k.name ? { name: k.name, mail: k.mail, seit: k.seit ?? new Date().toISOString().slice(0, 10), meine: await meine(k.id), tests: await tests(k.id) } : { name: null, mail: k.mail, wunsch: k.wunsch, meine: [], tests: [] })
 
 async function benennen(req: Request) {
   const k = await angemeldet(), { name } = await lies(req)
   if (k.name) return ich(k)
-  if (!nameGueltig(name)) throw new Fehler(400, 'Der Benutzername braucht 3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich oder Unterstrich.')
+  if (!nameGueltig(name)) throw new Fehler(400, nameMangel(name))
   const neu = await anlegen(k.id, name)
   if (!neu) throw new Fehler(409, 'Dieser Benutzername ist schon vergeben.', { name: true })
   return ich({ ...k, name: neu })
+}
+
+// Alles, was zu einem Konto in der Datenbank steht, zum Herunterladen (Art. 15 und 20 DSGVO)
+async function daten() {
+  const k = await angemeldet()
+  const [bewertungen, rueckmeldungen] = await Promise.all([
+    sql`select b.marke, b.name, to_jsonb(w) - 'nutzer' - 'belag' as z from bewertungen w join belaege b on b.id = w.belag where w.nutzer = ${k.id} order by w.erstellt`,
+    sql`select b.marke, b.name, to_jsonb(w) - 'nutzer' - 'belag' as z from rueckmeldungen w join belaege b on b.id = w.belag where w.nutzer = ${k.id} order by w.erstellt`,
+  ])
+  const flach = (l: Zeile[]) => l.map((x) => ({ belag: `${x.marke} ${x.name}`, ...(typeof x.z === 'string' ? JSON.parse(x.z) : x.z) }))
+  const alles = { stand: new Date().toISOString(), konto: { kennung: k.id, benutzername: k.name, mail: k.mail, angelegt: k.seit }, bewertungen: flach(bewertungen), rueckmeldungen: flach(rueckmeldungen) }
+  return new Response(JSON.stringify(alles, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': 'attachment; filename="belagfinder-meine-daten.json"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
 }
 
 // Löscht erst alle Bewertungen, Rückmeldungen und den Namen, danach das Konto bei Netlify. Schlägt der zweite Schritt fehl, kann man ihn wiederholen.
@@ -200,6 +213,7 @@ export default async (req: Request, context: Context) => {
         return privat({ gueltig: nameGueltig(name), frei: nameGueltig(name) && (await nameFrei(name)) })
       }
       case 'GET ich': return await ich(await angemeldet())
+      case 'GET daten': return await daten()
       case 'POST ich': return await benennen(req)
       case 'DELETE ich': return await kontoLoeschen(context)
       case 'POST bewertung': return await bewerten(req, context)
@@ -218,5 +232,6 @@ export default async (req: Request, context: Context) => {
 
 export const config: Config = {
   path: '/api/*',
+  excludedPath: '/api/karte',
   rateLimit: { windowLimit: 100, windowSize: 60, aggregateBy: ['ip', 'domain'] },
 }

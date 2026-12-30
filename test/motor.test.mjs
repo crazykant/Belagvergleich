@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { FRAGEN, GEWICHT, START, STELL, alleFragen, alsSeite, gelerntes, gueltig, lerne, nurSeite, profil, punkte, rangliste, rechenweg, staerke } from '../public/motor.js';
+import { BEZUG, FRAGEN, GEWICHT, START, STELL, alleFragen, alsSeite, gelerntes, geschaetzt, gueltig, lerne, nurSeite, profil, punkte, rangliste, rechenweg, staerke, vergleichsbelag } from '../public/motor.js';
 import { belaege, bogen, seitig, zufall } from './beispiel.mjs';
 
 const nah = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} statt ${b}`);
@@ -36,6 +36,20 @@ describe('Formel', () => {
   it('schlägt nie den alten oder einen nicht zugelassenen Belag vor', () => {
     const L = B.map((r, i) => ({ ...r, zugelassen: i % 4 !== 0 })), e = rangliste(L, { ...seitig(bogen(z)), belag_v: L[1].id }, 'v');
     assert.equal(e.top.length, 3); assert.ok(e.top.every((x) => x.r !== L[1] && x.r.zugelassen)); assert.equal(e.akt.r, L[1]); assert.match(staerke(e.p, e.top[0].r), /mm/);
+  });
+  it('startet ohne Vergleichsbelag neutral und lässt die Fragen zum jetzigen Belag weg', () => {
+    const a = { ...seitig(bogen(z, [])), belag_v: B[2].id }, o = { ...a, ohne: 1 }, rein = Object.fromEntries(Object.entries(a).filter(([k]) => !BEZUG[k.replace(/_[vr]$/, '')] && !k.startsWith('belag')));
+    assert.deepEqual(rangliste(B, o, 'v').alle.map((x) => [x.r.id, x.p]), rangliste(B, rein, 'v').alle.map((x) => [x.r.id, x.p])); assert.equal(rangliste(B, o, 'v').akt, null);
+    const leer = profil({ ohne: 1, stoert_v: [0], bleibt_v: [1], umstieg: 0 }, 'v', null); for (const k in START) { nah(leer.ziel[k], START[k]); assert.equal(leer.spur[k].d, 0); } assert.equal(leer.halten, 0);
+    assert.ok(!Object.keys(nurSeite(o, 'v')).some((k) => BEZUG[k]));
+  });
+  it('vergleicht einen Belag ohne Bewertungen mit der eigenen Einschätzung', () => {
+    const neu = { id: 999, voll: 'Neu', art: 'innen', zugelassen: true, n: 0, w: {}, c: {}, v: {} }, e = { t: 9, s: 8, k: 9, h: 7 }, a = { belag_v: 999, stoert_v: [1], eigen: { 999: e } };
+    assert.equal(vergleichsbelag(neu, {}), null); assert.equal(vergleichsbelag(neu, { eigen: { 999: { t: 9, s: 8 } } }), null); assert.ok(geschaetzt(e) && !geschaetzt({ t: 1 }));
+    const r = rangliste(B, a, 'v', neu); assert.equal(r.akt.r.w.t, 9); assert.ok(r.akt.r.eigen && r.akt.r.v.f > 0); assert.equal(r.p.spur.t.regeln[0][0], 'mindestens'); assert.equal(neu.n, 0); assert.deepEqual(neu.w, {});
+    const wenig = { ...B[0], id: 998, n: 2, c: Object.fromEntries(Object.keys(B[0].c).map((k) => [k, 2])) }, m = vergleichsbelag(wenig, { eigen: { 998: { t: 5, s: 5, k: 5 } } }); nah(m.w.t, (wenig.w.t * 2 + 5 * STELL.eigen) / (2 + STELL.eigen));
+    assert.equal(vergleichsbelag(B[0], { eigen: { [B[0].id]: e } }), B[0]); assert.deepEqual(nurSeite(a, 'v').eigen, e); assert.equal(nurSeite(a, 'r').eigen, undefined);
+    assert.ok(gueltig({ ttr: 1, eigen: e })); for (const f of [{ eigen: e }, { ttr: 1, eigen: { x: 1 } }, { ttr: 1, eigen: { t: 11 } }, { ttr: 1, eigen: 5 }]) assert.equal(gueltig(f), false);
   });
   it('wendet gelernte Faktoren und Startwerte an', () => {
     const vor = profil({ armzug_v: 0 }, 'v', null); lerne({ fassung: 2, faktor: { h: 1.5 }, start: { t: .6 }, zahl: 40 });

@@ -26,7 +26,7 @@ const pruefe = (jwt) => {
 
 // Anmeldedienst nach dem Vorbild von GoTrue, das hinter Netlify Identity steckt
 export class Anmeldedienst {
-  nutzer = new Map(); mails = []; auffrischen = new Map(); an = true; autoconfirm = false;
+  pruefer = null; nutzer = new Map(); mails = []; auffrischen = new Map(); an = true; autoconfirm = false;
   zeig = (u) => ({ id: u.id, aud: '', role: '', email: u.email, confirmed_at: u.confirmed_at, confirmation_sent_at: u.confirmation_sent_at, app_metadata: { provider: 'email' }, user_metadata: u.daten, created_at: u.created_at, updated_at: u.created_at });
   finde = (mail) => [...this.nutzer.values()].find((u) => u.email === String(mail).toLowerCase());
   ausweis(u) { const r = randomUUID(); this.auffrischen.set(r, u.id); return { access_token: schluessel(u.id, { email: u.email, app_metadata: { provider: 'email' }, user_metadata: u.daten }), token_type: 'bearer', expires_in: 3600, refresh_token: r }; }
@@ -44,7 +44,11 @@ export class Anmeldedienst {
         let u = this.finde(json.email);
         if (u?.confirmed_at) return M('A user with this email address has already been registered', 400);
         if (u) Object.assign(u.daten, json.data);
-        else this.nutzer.set((u = { id: randomUUID(), email: json.email.toLowerCase(), password: json.password, daten: { ...json.data }, created_at: new Date().toISOString() }).id, u);
+        else {
+          u = { id: randomUUID(), email: json.email.toLowerCase(), password: json.password, daten: { ...json.data }, created_at: new Date().toISOString() };
+          if (this.pruefer) { const e = await this.pruefer({ id: u.id, email: u.email, userMetadata: u.daten }); if (e === false) return M('Signup denied', 401); if (e?.user) u.daten = e.user.userMetadata; }
+          this.nutzer.set(u.id, u);
+        }
         u.confirmation_sent_at = new Date().toISOString();
         this.mail(u, 'confirmation');
         return J(this.zeig(u));
@@ -82,7 +86,7 @@ async function lade(name) {
 // treiber "server" spricht direkt mit der Testdatenbank, "serverless" geht wie im Betrieb über HTTP.
 // kontext "betreiber" gibt der Funktion wie im Betrieb den Betreiberschlüssel, "cookie" nur das Cookie des Nutzers.
 // besitzer: true ahmt nach, dass jemand über die Anmeldung bei Netlify auf die nicht öffentliche Seite gekommen ist.
-export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordner, besitzer = false } = {}) {
+export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordner, besitzer = false, pruefen = false } = {}) {
   const db = new NetlifyDB({ logger: () => {}, ...(ordner && { directory: ordner }) }), url = await db.start();
   await db.applyMigrations(`${WURZEL}netlify/database/migrations`);
   Object.assign(process.env, { NETLIFY_PURGE_API_TOKEN: 'test', SITE_ID: 'test', NETLIFY_DB_URL: treiber === 'serverless' ? 'postgresql://nutzer:geheim@db.beispiel.test/belagfinder' : url });
@@ -101,12 +105,13 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     if (u.startsWith(basis.wert + '/.netlify/identity')) return dienst.antwort(new Request(u, opt), new URL(u).pathname.slice(18));
     return holen(ziel, opt);
   };
-  const funktionen = {}, zustand = { besitzer };
+  const funktionen = {}, laden = {}, zustand = { besitzer };
+  const hole = async (name) => (funktionen[name] ??= await (laden[name] ??= lade(name))); // gleichzeitige Aufrufe bauen nur einmal
   // Ruft eine Funktion so auf, wie es der Verteiler von Netlify tut, samt Zwischenspeicher für öffentliche Antworten.
   const rufe = async (name, req) => {
     const k = new URL(req.url).pathname + new URL(req.url).search;
     if (req.method === 'GET' && speicher.has(k)) return speicher.get(k).antwort.clone();
-    funktionen[name] ??= await lade(name);
+    await hole(name);
     aufrufe[k] = (aufrufe[k] ?? 0) + 1;
     const kekse = Object.fromEntries((req.headers.get('cookie') ?? '').split(/;\s*/).filter(Boolean).map((c) => [c.slice(0, c.indexOf('=')), decodeURIComponent(c.slice(c.indexOf('=') + 1))]));
     const offen = [], origin = new URL(req.url).origin, claims = pruefe(kekse.nf_jwt);
@@ -118,6 +123,8 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     if (cdn && antwort.ok) speicher.set(k, { marke: antwort.headers.get('Netlify-Cache-Tag'), antwort: antwort.clone() });
     return antwort;
   };
-  const ereignis = async (name, art, daten) => { funktionen[name] ??= await lade(name); return lauf.run({ context: null }, () => funktionen[name].default[art](daten)); };
+  const ereignis = async (name, art, daten) => { await hole(name); return lauf.run({ context: null }, () => funktionen[name].default[art](daten)); };
+  // Wie bei Netlify: vor jedem neuen Konto läuft userValidate, deny() lehnt es ab.
+  if (pruefen) dienst.pruefer = async (user) => { let nein = false; const e = await ereignis('identity', 'userValidate', { user, deny: () => { nein = true; } }); return nein ? false : e; };
   return { zustand, db, dienst, geleert, aufrufe, speicher, rufe, ereignis, lade, basis, extern, ende: () => { globalThis.fetch = holen; } };
 }

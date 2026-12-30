@@ -3,7 +3,7 @@ import { GENUG, METRIKEN } from './metriken.js';
 
 export const NAMEN = { f: 'Verzeiht Fehler', ...Object.fromEntries(Object.entries(METRIKEN).map(([k, m]) => [k, m.name])) };
 export const ERKLAERUNG = {
-  f: { was: 'Wie gut der Belag unsaubere Treffer ausgleicht. Das bewertet niemand direkt, die Seite rechnet es aus: 45 % Kontrolle, 25 % weicher Schwamm, 15 % wenig klebrig, 15 % wenig Tempo.', hoch: 'Auch schlecht getroffene Bälle landen öfter auf dem Tisch.', tief: 'Stellung und Armzug müssen stimmen.' },
+  f: { was: 'Wie gut der Belag unsaubere Treffer ausgleicht. Das bewertet niemand direkt, die Seite rechnet es aus: 45 % Kontrolle, 25 % weicher Schwamm, 15 % wenig klebrig, 15 % wenig Tempo.', hoch: 'Auch schlecht getroffene Bälle landen öfter auf dem Tisch.', tief: 'Stellung und Armzug müssen stimmen.' },
   ...METRIKEN,
 };
 // Metriken, die für Beläge mit Noppen innen gelten
@@ -23,9 +23,20 @@ export const STELL = {
   stoert: 3, // „stört mich“: Zuschlag
   umstieg: .5, // Anteil der Umgewöhnung an der Summe der Gewichte
   mehr: .15, // mehr als gewünscht zählt bei MEHR_IST_OK nur so viel
+  eigen: 10, // so viele Bewertungen zählt die eigene Einschätzung des jetzigen Belags
 };
 // Was am alten Belag stört, soll der neue sicher anders machen. Antwort -> Eigenschaft und Mindestabstand
 export const ANDERS = { 0: ['f', .1], 1: ['t', .15], 2: ['t', -.15], 3: ['s', .12], 4: ['o', -.2], 5: ['h', -.15], 6: ['h', .15] };
+
+// Was eine Antwort bewirkt, in Worten. So steht es unter „Infos“ und im Ratgeber.
+const zwei = (x) => (x < 0 ? '−' : '+') + Math.abs(x).toFixed(2).replace('.', ',');
+export function wirkung(id, i, [, effekt, zusatz]) {
+  const w = Object.entries(effekt).map(([a, x]) => `${NAMEN[a]} ${zwei(x)}`);
+  if (id === 'stoert' && ANDERS[i]) w.push(`${NAMEN[ANDERS[i][0]]} mindestens ${zwei(Math.abs(ANDERS[i][1])).slice(1)} ${ANDERS[i][1] < 0 ? 'unter' : 'über'} dem jetzigen Belag, Wichtigkeit +${STELL.stoert}`);
+  if (id === 'bleibt') w.push(`${NAMEN[zusatz]} zu ${STELL.anteil * 100} % wie beim jetzigen Belag, Wichtigkeit +${String(STELL.bleibt).replace('.', ',')}`);
+  if (id === 'umstieg' && zusatz) w.push(`Abzug für jeden Unterschied zum jetzigen Belag, Stärke ${String(zusatz).replace('.', ',')}`);
+  return w.join(', ') || 'keine Wirkung';
+}
 
 // Aus Rückmeldungen gelernt: Faktoren auf die Wichtigkeit und verschobene Startwerte. Ohne Rückmeldungen ist beides leer.
 let gelernt = { fassung: 0, faktor: {}, start: {}, zahl: 0, am: null };
@@ -65,15 +76,23 @@ export const FRAGEN = [
  ['arm','Soll der Schläger leicht bleiben?','e',[['egal',{}],['ja, sonst merke ich den Arm',{w:-.4,h:-.12}],['ja, kopflastig stört mich',{w:-.3}]]]]]
 ];
 export const alleFragen = () => FRAGEN.flatMap((b) => b[2]);
+// Diese Fragen vergleichen mit dem jetzigen Belag. Wer ohne Vergleich startet (ant.ohne), bekommt sie nicht gestellt.
+export const BEZUG = { stoert: 1, bleibt: 1, umstieg: 1 };
+// Danach fragt der Finder, wenn es zum jetzigen Belag zu wenig Bewertungen gibt. Die ersten drei braucht er, der Rest ist freiwillig.
+export const SCHAETZEN = ['t', 's', 'k', 'h', 'o'], MUSS = 3;
 export const felder = ([id, , typ]) => (SEITIG[typ] ? [id + '_v', id + '_r'] : [id]);
 
 // Eine Rückmeldung speichert die Antworten nur für die getestete Seite, ohne den Zusatz _v oder _r.
-export const nurSeite = (ant, seite) => Object.fromEntries(alleFragen().flatMap(([id, , typ]) => { const w = ant[SEITIG[typ] ? id + '_' + seite : id]; return w == null ? [] : [[id, w]]; }));
+export const nurSeite = (ant, seite) => {
+  const e = !ant.ohne && ant.eigen?.[ant['belag_' + seite]];
+  return { ...Object.fromEntries(alleFragen().flatMap(([id, , typ]) => { const w = ant[SEITIG[typ] ? id + '_' + seite : id]; return w == null || (ant.ohne && BEZUG[id]) ? [] : [[id, w]]; })), ...(e && { eigen: e }) };
+};
 export const alsSeite = (a, seite = 'v') => Object.fromEntries(alleFragen().filter(([id]) => a[id] != null).map(([id, , typ]) => [SEITIG[typ] ? id + '_' + seite : id, a[id]]));
 export function gueltig(a) {
-  if (!a || typeof a !== 'object' || Array.isArray(a) || !Object.keys(a).length) return false;
+  if (!a || typeof a !== 'object' || Array.isArray(a) || !Object.keys(a).some((id) => id !== 'eigen')) return false;
   const fragen = new Map(alleFragen().map((f) => [f[0], f]));
   return Object.entries(a).every(([id, w]) => {
+    if (id === 'eigen') return !!w && typeof w === 'object' && Object.entries(w).every(([k, x]) => SCHAETZEN.includes(k) && Number.isInteger(x) && x >= 0 && x <= 10);
     const [, , typ, opt] = fragen.get(id) ?? [], ok = (i) => Number.isInteger(i) && i >= 0 && i < opt.length;
     return !!opt && (MEHRERE[typ] ? Array.isArray(w) && w.length > 0 && new Set(w).size === w.length && w.every(ok) : ok(w));
   });
@@ -90,10 +109,21 @@ const ANNAHME = { t: [8.7, .4], s: [8.9, .4], k: [8.7, .3] };
 const FEST = { h: [1.5, 9.5, 5.5], o: [0, 9, 2.5], g: [6, 9.4, 8], b: [3.5, 8.2, 6], w: [2, 7.7, 5], d: [5.5, 9.2, 7.6] };
 const MITTE_ZAEHLT = 6; // Gewicht der Annahme, gerechnet in Belägen
 
+// Rechnet die Werte eines Belags auf 0 bis 1 um, so wie es vorbereiten() zuletzt festgelegt hat.
+let umrechnen = {};
+function werten(r) {
+  r.v = {};
+  for (const k in umrechnen) r.v[k] = r.w[k] == null ? null : umrechnen[k](r.w[k], r.c[k]);
+  const z = (k, sonst) => r.v[k] ?? sonst;
+  r.v.f = r.art === 'innen' ? klemm(.45 * z('k', .5) + .25 * (1 - z('h', .5)) + .15 * (1 - z('o', .2)) + .15 * (1 - z('t', .5))) : null;
+  r.w.f = r.v.f == null ? null : r.v.f * 10;
+  return r;
+}
 // Setzt r.v (0 bis 1 je Metrik) und liefert je Metrik die Umrechnung zurück auf die angezeigte Skala.
 // r.w = Durchschnitt, r.c = Zahl der Angaben je Metrik
 export function vorbereiten(liste) {
-  const basis = liste.filter((r) => r.art === 'innen' && r.n >= GENUG), skala = { f: (v) => v * 10 }, umrechnen = {};
+  const basis = liste.filter((r) => r.art === 'innen' && r.n >= GENUG), skala = { f: (v) => v * 10 };
+  umrechnen = {};
   for (const k in ANNAHME) {
     const [am, as] = ANNAHME[k], werte = basis.filter((r) => r.w[k] != null);
     const mitte = (am * MITTE_ZAEHLT + werte.reduce((s, r) => s + r.w[k], 0)) / (MITTE_ZAEHLT + werte.length);
@@ -108,14 +138,22 @@ export function vorbereiten(liste) {
     umrechnen[k] = (x, n) => (n < 3 ? null : klemm((mitte + (x - mitte) * n / (n + 2) - lo) / (hi - lo)));
     skala[k] = (v) => lo + v * (hi - lo);
   }
-  for (const r of liste) {
-    r.v = {};
-    for (const k in umrechnen) r.v[k] = r.w[k] == null ? null : umrechnen[k](r.w[k], r.c[k]);
-    const z = (k, sonst) => r.v[k] ?? sonst;
-    r.v.f = r.art === 'innen' ? klemm(.45 * z('k', .5) + .25 * (1 - z('h', .5)) + .15 * (1 - z('o', .2)) + .15 * (1 - z('t', .5))) : null;
-    r.w.f = r.v.f == null ? null : r.v.f * 10;
-  }
+  liste.forEach(werten);
   return skala;
+}
+
+// Hat der jetzige Belag zu wenig Bewertungen, schätzt der Spieler ihn selbst ein. Das zählt wie STELL.eigen Bewertungen.
+export const geschaetzt = (e) => !!e && SCHAETZEN.slice(0, MUSS).every((k) => e[k] != null);
+export function mitSchaetzung(r, e) {
+  const x = { ...r, w: { ...r.w }, c: { ...r.c }, eigen: true };
+  for (const k in e) { const n = x.c[k] ?? 0; x.w[k] = ((x.w[k] ?? 0) * n + e[k] * STELL.eigen) / (n + STELL.eigen); x.c[k] = n + STELL.eigen; }
+  return werten(x);
+}
+// Der Belag, mit dem der Finder vergleicht, oder null: ohne Vergleich gestartet, Noppen außen oder keine Werte
+export function vergleichsbelag(r, ant) {
+  if (!r || ant.ohne || r.art !== 'innen') return null;
+  const e = r.n < GENUG && ant.eigen?.[r.id];
+  return geschaetzt(e) ? mitSchaetzung(r, e) : r.n ? r : null;
 }
 
 // akt = der Belag, den der Spieler auf dieser Seite gerade spielt, falls er Werte hat. g = Gelerntes.
@@ -126,7 +164,7 @@ export function profil(ant, seite, akt, g = gelernt) {
   for (const a in START) spur[a] = { start: g.start[a] ?? START[a], faktor: g.faktor[a] ?? 1, antworten: [], regeln: [], d: 0, e: 0, extra: 0 };
   for (const [id, text, typ, opt] of alleFragen()) {
     const w = ant[SEITIG[typ] ? id + '_' + seite : id];
-    if (w == null) continue;
+    if (w == null || (ant.ohne && BEZUG[id])) continue;
     for (const i of [].concat(w)) {
       const o = opt[i];
       if (!o) continue;
@@ -183,12 +221,13 @@ export const punkte = (r, p) => rechenweg(r, p).p;
 // So viele Beläge mit genug Bewertungen braucht es mindestens für einen Vorschlag
 export const MIN_AUSWAHL = 5;
 
-export function rangliste(liste, ant, seite) {
-  const akt = liste.find((r) => r.id === ant['belag_' + seite] && r.art === 'innen') ?? null, p = profil(ant, seite, akt);
+// jetzt = der Belag, den der Spieler auf dieser Seite spielt, auch wenn er noch keine Werte hat
+export function rangliste(liste, ant, seite, jetzt = liste.find((r) => r.id === ant['belag_' + seite])) {
+  const akt = vergleichsbelag(jetzt, ant), p = profil(ant, seite, akt);
   const wahl = liste.filter((r) => r.art === 'innen' && r.n >= GENUG);
   const alle = wahl.map((r) => ({ r, p: punkte(r, p) })).sort((a, b) => b.p - a.p || b.r.n - a.r.n);
   const genug = wahl.length >= MIN_AUSWAHL;
-  return { p, alle, genug, zahl: wahl.length, top: genug ? alle.filter((x) => x.r !== akt && x.r.zugelassen).slice(0, 3) : [], akt: akt && { r: akt, p: punkte(akt, p) } };
+  return { p, alle, genug, zahl: wahl.length, top: genug ? alle.filter((x) => x.r.zugelassen && (ant.ohne || x.r.id !== jetzt?.id)).slice(0, 3) : [], akt: akt && { r: akt, p: punkte(akt, p) } };
 }
 
 export function staerke(p, r) {

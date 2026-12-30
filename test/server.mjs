@@ -1,4 +1,5 @@
-// Lokaler Testserver: node test/server.mjs [Port] [beispiel] [startwerte=datei.json]
+// Lokaler Testserver: node test/server.mjs [Port] [beispiel] [fertig] [startwerte=datei.json]
+// Änderungen in public sind nach dem Neuladen zu sehen. Mit "fertig" zeigt er stattdessen den Ordner dist, so wie Netlify ihn ausliefert.
 // Mit "beispiel" füllt er die Datenbank mit frei erfundenen Bewertungen, damit man Ergebnis und Vergleich sieht.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -9,7 +10,8 @@ import { umgebung } from './ersatz.mjs';
 const port = +(process.argv[2] ?? 8787), beispiel = process.argv.includes('beispiel');
 const datei = process.argv.find((x) => x.startsWith('startwerte='))?.slice(11);
 if (datei) process.env.STARTWERTE = packe(JSON.parse(await readFile(datei, 'utf8')));
-const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei });
+const ordner = process.argv.includes('fertig') ? ['dist', 'public'] : ['public', 'dist'];
+const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei, pruefen: true });
 u.basis.wert = `http://localhost:${port}`;
 if (beispiel) {
   await u.db.exec(`select setseed(0.42);
@@ -20,7 +22,7 @@ if (beispiel) {
     select 'b' || i, id, g(t), case when art = 'innen' then g(s) else g(3) end, g(13 - t * .7 - h * .1), g(h), case when art = 'innen' then g(o) end, case when art = 'innen' then g(6.5) end, case when art = 'innen' then g(5.5) end, g(3 + h * .4), g(6.5), case when art <> 'innen' then g(7) end, case when art <> 'innen' then g(6) end
     from wahre, generate_series(1, 40) i, lateral (select 1) x where i <= case when z % 7 = 0 then 3 else 6 + z % 30 end;`.replace(/\bg\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, 'greatest(0, least(10, round(($1) + (random() + random() + random() - 1.5) * 1.8)))::int'));
 }
-const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+const TYP = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 const csp = (await readFile(wurzel + 'netlify.toml', 'utf8')).match(/Content-Security-Policy = "([^"]+)"/)[1];
 createServer(async (q, a) => {
   try {
@@ -30,10 +32,12 @@ createServer(async (q, a) => {
     if (url.pathname === '/__mails') r = Response.json(u.dienst.mails);
     else if (url.pathname === '/__dienst') { u.dienst.an = url.searchParams.get('an') !== '0'; r = new Response('ok'); }
     else if (url.pathname.startsWith('/.netlify/identity')) r = await u.dienst.antwort(req, url.pathname.slice(18));
-    else if (url.pathname.startsWith('/api/')) r = await u.rufe('api', req);
+    else if (/^\/(belaege(\/|$)|sitemap\.xml$)/.test(url.pathname)) r = await u.rufe('seiten', req);
+    else if (url.pathname.startsWith('/api/')) r = await u.rufe(url.pathname === '/api/karte' ? 'karte' : 'api', req);
     else {
       const p = normalize(url.pathname === '/' ? '/index.html' : url.pathname);
-      r = await readFile(join(wurzel, 'public', p)).then((d) => new Response(d, { headers: { 'Content-Type': TYP[extname(p)] ?? 'application/octet-stream', 'Content-Security-Policy': csp } }), () => new Response('Nicht gefunden', { status: 404 }));
+      const lies = (n, status = 200) => readFile(join(wurzel, ordner[0], n)).catch(() => readFile(join(wurzel, ordner[1], n))).then((d) => new Response(d, { status, headers: { 'Content-Type': TYP[extname(n)] ?? 'application/octet-stream', 'Content-Security-Policy': csp } }));
+      r = await lies(p).catch(() => lies(p + '.html')).catch(() => lies('404.html', 404)); // wie Netlify: Adressen ohne Endung und die eigene Seite für alles, was es nicht gibt
     }
     a.writeHead(r.status, Object.fromEntries(r.headers)); a.end(Buffer.from(await r.arrayBuffer()));
   } catch (e) { console.error(e); a.writeHead(500); a.end(); }

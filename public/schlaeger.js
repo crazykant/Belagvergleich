@@ -1,5 +1,6 @@
 // Der Schläger auf der Bühne: Holz, Belag und Schatten stammen aus einem Foto. Der Belag ist ein biegsames Blatt
 // aus Schwamm und Obergummi, das sich abziehen und neu aufkleben lässt. Ohne WebGL bleibt das Foto stehen.
+import { FELD_PRAEGUNG } from './praegung.js';
 import { BELAG, FELD, SCHLAEGER } from './umriss.js';
 
 const DICKE = 30, SCHWAMM = .55, HOEHE = 4300, BLATT = 22, LICHT = [.3, -.42, .86];
@@ -28,7 +29,9 @@ void main(){
 const FS_BLATT = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vP; in vec3 vN; in float vZ; in float vK; in vec3 vW; out vec4 o;
-uniform sampler2D uFarbe,uDruck,uSM; uniform int uTeil; uniform vec4 uFeld; uniform vec2 uAufl; uniform float uSpiegel; uniform vec3 uSchwamm,uTon; uniform float uNoppen,uPx,uGlanz,uSelbst;
+uniform sampler2D uFarbe,uDruck,uSM; uniform int uTeil; uniform vec4 uFeld,uPraeg; uniform vec2 uAufl; uniform vec3 uSchwamm; uniform float uNoppen,uPx,uGlanz,uSelbst,uStufe;
+float hoch(vec2 p){ return textureLod(uDruck,(p-uPraeg.xy)/(uPraeg.zw-uPraeg.xy),uStufe).r; }
+vec2 steil(vec2 p,float e){ return vec2(hoch(p+vec2(e,0))-hoch(p-vec2(e,0)),hoch(p+vec2(0,e))-hoch(p-vec2(0,e))); }
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 void main(){
   if(uTeil==9){ o=vec4(smoothstep(10.,70.,vZ)*(1.-.75*smoothstep(260.,1300.,vZ))/15.); return; }
@@ -37,14 +40,15 @@ void main(){
   vec3 c;
   if(uTeil==0){ // Oberseite
     vec2 uv=(vP-uFeld.xy)/(uFeld.zw-uFeld.xy); c=texture(uFarbe,uv).rgb;
-    vec2 d=vec2(uSpiegel*vP.x,vP.y); vec2 uvd=(d-uFeld.xy)/(uFeld.zw-uFeld.xy); vec2 e=vec2(1.6)/(uFeld.zw-uFeld.xy);
     if(uNoppen>0.){ float g=uNoppen; vec2 q=vP/g; q.x+=.5*mod(floor(q.y/.866),2.); vec2 z=vec2(fract(q.x)-.5,(fract(q.y/.866)-.5)*.866); float r=length(z), aa=clamp(uPx/g,.02,.5), k=1.-smoothstep(.33-aa,.33+aa,r);
-      float m=.74+.34*k+.30*k*dot(z,L.xy*2.2)*smoothstep(.5,.1,aa); c*=mix(m,.86,smoothstep(.22,.5,aa)); }
+      float m=.74+.34*k+.30*k*dot(z,L.xy*2.2)*smoothstep(.5,.1,aa); c*=mix(mix(m,.86,smoothstep(.22,.5,aa)),1.,smoothstep(-8.,4.,vP.y-uPraeg.y-22.)); }
     else c*=1.+(hash(floor(vP*.55))-.5)*.05;
-    float hoch=texture(uDruck,uvd+e*vec2(uSpiegel,-1.)).g-texture(uDruck,uvd-e*vec2(uSpiegel,-1.)).g; c+=hoch*(c*.55+.055);
-    float dr=texture(uDruck,uvd).r; c=mix(c,uTon,dr*.94);
-    float li=dot(n,L)/L.z; vec3 r=reflect(-L,n); float gl=pow(max(r.z,0.),14.)-pow(max(reflect(-L,vec3(0,0,1)).z,0.),14.);
-    c=c*mix(.32,1.,clamp(li,0.,1.35))+max(gl,0.)*uGlanz*vec3(1,.97,.95);
+    vec3 nr=n; float kante=0.;
+    if(vP.y>uPraeg.y){ // Prägung: Kanten zum Licht hin hell, zur anderen Seite dunkel, dazu ein kurzer Schatten
+      vec2 g=.6*steil(vP,1.5)+.4*steil(vP,3.4); nr=normalize(n-vec3(g,0)*1.5); kante=length(g);
+      vec2 zl=normalize(L.xy); c*=1.-.30*clamp(hoch(vP+zl*4.)-hoch(vP),0.,1.); }
+    float li=dot(n,L)/L.z, lr=dot(nr,L)/L.z; vec3 r=reflect(-L,nr); float gl=pow(max(r.z,0.),14.)-pow(max(reflect(-L,vec3(0,0,1)).z,0.),14.);
+    c=c*mix(.32,1.,clamp(li,0.,1.35))*mix(1.,clamp(lr/max(li,.05),0.,1.3),.55)+max(gl,0.)*uGlanz*vec3(1,.97,.95)+kante*max(uGlanz,.1)*(.45+.65*step(c.r,.3))*vec3(1,.88,.86);
   } else if(uTeil==1){ // Schwammseite
     float p1=hash(floor(vP*.34)),p2=hash(floor(vP*.17)+7.); c=uSchwamm*(1.-.11*step(.82,p1)-.06*step(.88,p2)); float li=dot(-n,L)/L.z; c*=mix(.66,1.02,clamp(li,0.,1.1));
   } else { // Schnittkante: Schwamm unten, Gummi oben
@@ -109,15 +113,15 @@ export async function buehne(canvas, { lage }) {
   const seite = { v: null, r: null }, Z = { drehung: 0, vorn: 'v', flug: [], kipp: 0, laeuft: 0, tempo: 1, naechster: null, kommt: null };
   let B = 1, H = 1, K = { x: 0, y: 0, s: 1, w: 0 }, px = 1;
 
-  // Aufdruck: Rot-Kanal = weiße Farbe, Grün-Kanal = Prägung ohne Farbe
-  const leinwand = document.createElement('canvas'); leinwand.width = 1024; leinwand.height = Math.round(1024 * (FELD.belag[3] - FELD.belag[1]) / (FELD.belag[2] - FELD.belag[0]));
-  const stift = leinwand.getContext('2d', { willReadFrequently: false }), f = leinwand.width / (FELD.belag[2] - FELD.belag[0]);
-  const drucke = (zeichne) => { stift.setTransform(1, 0, 0, 1, 0, 0); stift.globalCompositeOperation = 'source-over'; stift.fillStyle = '#000'; stift.fillRect(0, 0, leinwand.width, leinwand.height); stift.globalCompositeOperation = 'lighter'; stift.setTransform(f, 0, 0, f, -FELD.belag[0] * f, -FELD.belag[1] * f); zeichne(stift, '#f00', '#0f0'); return textur(leinwand, { mip: true }); };
+  // Höhenkarte der Prägung, nur für den Streifen am Fuß des Belags
+  const PF_ = FELD_PRAEGUNG, leinwand = document.createElement('canvas'); leinwand.width = 2048; leinwand.height = Math.round(2048 * (PF_[3] - PF_[1]) / (PF_[2] - PF_[0]));
+  const stift = leinwand.getContext('2d'), f = leinwand.width / (PF_[2] - PF_[0]);
+  const drucke = (zeichne) => { stift.setTransform(1, 0, 0, 1, 0, 0); stift.globalCompositeOperation = 'source-over'; stift.fillStyle = '#000'; stift.fillRect(0, 0, leinwand.width, leinwand.height); stift.globalCompositeOperation = 'lighter'; stift.setTransform(f, 0, 0, f, -PF_[0] * f, -PF_[1] * f); zeichne(stift); return textur(leinwand, { mip: true }); };
 
   const blatt = (b, welche, sicht, schattenwurf) => {
     const { u } = PB, s = welche === 'v' ? 1 : -1; gl.useProgram(PB.p); gemein(u);
     gl.uniform1f(u.uSeite, s); gl.uniform1i(u.uModus, sicht.modus ?? 0); gl.uniform2f(u.uD, ...(sicht.d ?? [0, -1])); gl.uniform3f(u.uBieg, ...(sicht.bieg ?? [0, 1, 0])); gl.uniform4f(u.uFrei, ...(sicht.frei ?? [0, 0, 0, 0])); gl.uniform1f(u.uTief, 0);
-    gl.uniform4f(u.uFeld, ...FELD.belag); gl.uniform2f(u.uAufl, canvas.width, canvas.height); gl.uniform1f(u.uSpiegel, 1); gl.uniform3f(u.uSchwamm, ...b.schwamm); gl.uniform3f(u.uTon, ...(b.ton ?? [1, 1, 1])); gl.uniform1f(u.uNoppen, b.noppen ?? 0); gl.uniform1f(u.uPx, 1 / K.s); gl.uniform1f(u.uGlanz, b.glanz ?? .16); gl.uniform1f(u.uSelbst, sicht.modus === 2 || Z.dreh != null ? 0 : 1);
+    gl.uniform4f(u.uFeld, ...FELD.belag); gl.uniform2f(u.uAufl, canvas.width, canvas.height); gl.uniform4f(u.uPraeg, ...PF_); gl.uniform1f(u.uStufe, Math.max(0, Math.log2(f / (K.s * px)))); gl.uniform3f(u.uSchwamm, ...b.schwamm); gl.uniform1f(u.uNoppen, b.noppen ?? 0); gl.uniform1f(u.uPx, 1 / K.s); gl.uniform1f(u.uGlanz, b.glanz ?? .16); gl.uniform1f(u.uSelbst, sicht.modus === 2 || Z.dreh != null ? 0 : 1);
     [[0, T[welche === 'v' ? 'rot' : 'schwarz'], u.uFarbe], [1, b.druck, u.uDruck], [2, SM.t, u.uSM]].forEach(([i, t, l]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, schattenwurf && i === 2 ? null : t); gl.uniform1i(l, i); });
     if (schattenwurf) { gl.uniform1i(u.uTeil, 9); return wuerfe.forEach((w, i) => { gl.stencilFunc(gl.NOTEQUAL, i + 1, 255); gl.uniform3f(u.uSchatten, ...w, 1); zeichne(N.unten); }); }
     gl.uniform3f(u.uSchatten, 0, 0, 0);

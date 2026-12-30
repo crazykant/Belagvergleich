@@ -1,20 +1,24 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "npm run build"
-  publish = "public"
+  publish = "dist"
 
 [functions]
   directory = "netlify/functions"
 
-# Die Seite lädt ausschließlich eigene Dateien.
+# Die Seite lädt ausschließlich eigene Dateien, läuft nur verschlüsselt und lässt sich nicht in fremde Seiten einbetten.
+# Ob Suchmaschinen sie aufnehmen dürfen, schreibt build.mjs in die Datei _headers.
 [[headers]]
   for = "/*"
   [headers.values]
     Content-Security-Policy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    Strict-Transport-Security = "max-age=31536000"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-    # Bis Impressum und Datenschutz ausgefüllt sind, soll keine Suchmaschine die Seite aufnehmen.
-    X-Robots-Tag = "noindex"
+    X-Frame-Options = "DENY"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 
 [[headers]]
   for = "/fonts/*"
@@ -24,4 +28,4 @@
 [[headers]]
   for = "/bild/*"
   [headers.values]
-    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=2592000"

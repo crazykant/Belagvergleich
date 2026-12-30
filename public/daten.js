@@ -4,7 +4,7 @@ import { GENUG } from './metriken.js';
 import { GLATT, klemm, lerne, vorbereiten } from './motor.js';
 import { setze, verteile } from './werte.js';
 
-export const D = { alle: [], nachId: new Map(), bewertet: [], skala: vorbereiten([]), M: {}, basis: [], stand: null, geprueft: null, da: false };
+export const D = { alle: [], nachId: new Map(), bewertet: [], frei: [], skala: vorbereiten([]), M: {}, basis: [], stand: null, geprueft: null, da: false };
 const hoerer = [];
 export const beiAenderung = (f) => hoerer.push(f);
 export const genug = (r) => r.n >= GENUG;
@@ -12,10 +12,11 @@ export const genug = (r) => r.n >= GENUG;
 // Lage der Werte auf den Vergleichsstreifen: links der kleinste, rechts der größte bewertete Belag
 function rechne() {
   D.bewertet = D.alle.filter((r) => r.n > 0);
+  D.frei = D.alle.filter((r) => r.zugelassen); // alles übrige gibt es nur noch als jetzigen Belag
   for (const r of D.alle) r.v = {};
   D.skala = vorbereiten(D.bewertet);
   for (const k of [...GLATT, 'x', 'u']) {
-    const w = D.bewertet.map((r) => r.w[k]).filter((x) => x != null).sort((a, b) => a - b), lo = w[0], hi = w.at(-1);
+    const w = D.frei.filter((r) => r.n > 0).map((r) => r.w[k]).filter((x) => x != null).sort((a, b) => a - b), lo = w[0], hi = w.at(-1);
     const pos = (x) => 1 + 98 * (hi > lo ? klemm((x - lo) / (hi - lo)) : .5);
     D.M[k] = { zahl: w.length, lo, hi, mitte: w[(w.length - 1) >> 1], pos, pfad: [...new Set(w.map((x) => Math.round(x * 10) / 10))].map((x) => `M${pos(x).toFixed(1)} 0V7`).join('') };
   }

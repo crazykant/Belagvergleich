@@ -12,7 +12,7 @@ export const test = (id, seite) => T[`${id}-${seite}`];
 export const vergiss = (id, seite) => { delete T[`${id}-${seite}`]; halte(); };
 // Der Fragebogen, wie er jetzt gerade ausgefüllt ist
 export function jetzt(seite, nachId) {
-  const ant = lade('belagfinder-antworten')?.ant ?? {}, alt = nachId?.get(ant['belag_' + seite]);
+  const ant = lade('belagfinder-antworten')?.ant ?? {}, alt = ant.ohne ? null : nachId?.get(ant['belag_' + seite]);
   return { ant: nurSeite(ant, seite), vorher: alt && alt.id > 0 ? alt.id : null, ...(alt && alt.id < 0 && { vorherName: alt.voll }) };
 }
 export const merke = (id, seite, nachId) => { T[`${id}-${seite}`] = { ...jetzt(seite, nachId), am: new Date().toISOString().slice(0, 10) }; halte(); };

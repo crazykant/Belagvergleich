@@ -46,7 +46,7 @@ for (const [treiber, kontext] of [['server', 'cookie'], ['serverless', 'betreibe
   });
   it('legt das Konto beim ersten Aufruf nach der Bestätigung an', async () => {
     await neu('anna@example.com', 'Anna');
-    const r = await ruf('ich', { als: 'Anna' }); assert.equal(r.s, 200); assert.deepEqual(r.d, { name: 'Anna', mail: 'anna@example.com', meine: [], tests: [] }); assert.equal(r.h.get('Cache-Control'), 'no-store');
+    const r = await ruf('ich', { als: 'Anna' }); assert.equal(r.s, 200); assert.match(r.d.seit, /^\d{4}-\d\d-\d\d$/); delete r.d.seit; assert.deepEqual(r.d, { name: 'Anna', mail: 'anna@example.com', meine: [], tests: [] }); assert.equal(r.h.get('Cache-Control'), 'no-store');
   });
   it('prüft Benutzernamen', async () => {
     const f = async (name) => (await ruf('name', { methode: 'POST', d: { name } })).d;

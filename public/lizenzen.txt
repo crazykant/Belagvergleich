@@ -96,6 +96,25 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
+====================================
+Schriften der Prägung auf dem Belag
+====================================
+
+Vier Schriften, auf Großbuchstaben, Ziffern und Satzzeichen zugeschnitten und deshalb umbenannt.
+Für alle gilt die oben abgedruckte SIL Open Font License, Version 1.1.
+
+praegung-breit: aus Goldman
+Copyright 2018 The Goldman Project Authors (https://github.com/magictype/goldman)
+
+praegung-schnell: aus Russo One
+Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name "Russo"
+
+praegung-rund: aus Krona One
+Copyright (c) 2011 by Sorkin Type Co (www.sorkintype.com), with Reserved Font Names "Krona" and "Krona One"
+
+praegung-schmal: aus Barlow Condensed
+Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+
 ======
 Fotos
 ======

@@ -28,6 +28,9 @@ export function trifft(r, suche) {
   return woerter.every((w) => r.such[0].includes(w) || (eng(w).length > 1 && r.such[1].includes(eng(w)))) || (eng(suche).length > 2 && r.such[1].includes(eng(suche)));
 }
 
+// Eine Metrik mit der Skala von 0 bis 10, gleich im Bewertungsbogen und bei der eigenen Einschätzung im Finder
+export const skala11 = (id, k, m, wert, was = m.was) => `<div class="wert" data-k="${k}"><div><b id="${id}-${k}">${m.name}</b><p id="${id}h-${k}">${was}</p></div><div><div class="elf" role="radiogroup" aria-labelledby="${id}-${k}" aria-describedby="${id}h-${k}">${Array.from({ length: 11 }, (_, i) => `<label><input type="radio" name="${id}-${k}" value="${i}"${wert === i ? ' checked' : ''}>${i}</label>`).join('')}</div><div class="enden"><span>${m.links}</span><span>${m.rechts}</span></div><p class="fehler" hidden>Bitte wähle hier eine Zahl.</p></div></div>`;
+
 // Suchfeld mit Trefferliste. quelle() liefert die Beläge oder null, solange sie laden. wahl(belag oder null) wird bei jeder Auswahl gerufen.
 export const suchHtml = (id, label, wert = '', platz = 'Marke oder Name') =>
   `<div class="such"><label for="${id}">${label}</label><input id="${id}" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${id}-l" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${platz}" value="${esc(wert)}"><ul id="${id}-l" role="listbox" aria-label="Treffer" hidden></ul></div>`;
@@ -43,7 +46,7 @@ export function suchfeld(id, quelle, wahl) {
     const e = eng(q), rang = (r) => (eng(r.voll) === e || eng(r.name) === e ? 0 : eng(r.name).startsWith(e) || eng(r.voll).startsWith(e) ? 1 : 2);
     const alle = quelle();
     treffer = (alle ?? []).filter((r) => trifft(r, q)).sort((a, b) => rang(a) - rang(b) || b.n - a.n || a.voll.localeCompare(b.voll, 'de')).slice(0, 30);
-    liste.innerHTML = treffer.map((r, i) => `<li role="option" id="${id}-${i}" data-i="${i}" aria-selected="false"><b>${esc(r.name)}</b> ${esc(r.marke)}</li>`).join('') || `<li class="nix" role="option" aria-disabled="true">${alle ? 'Kein Belag mit diesem Namen im Register' : 'Die Beläge laden noch.'}</li>`;
+    liste.innerHTML = treffer.map((r, i) => `<li role="option" id="${id}-${i}" data-i="${i}" aria-selected="false"><b>${esc(r.name)}</b> ${esc(r.marke)}${r.zugelassen ? '' : '<small>nicht mehr zugelassen</small>'}</li>`).join('') || `<li class="nix" role="option" aria-disabled="true">${alle ? 'Kein Belag mit diesem Namen im Register' : 'Die Beläge laden noch.'}</li>`;
     liste.hidden = false; aktiv = -1; feld.setAttribute('aria-expanded', 'true'); feld.removeAttribute('aria-activedescendant');
   };
   const geh = (n) => {
