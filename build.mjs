@@ -1,15 +1,22 @@
-// Baut die fertige Seite im Ordner dist: alles aus public, dazu die Anmeldung als eigene Datei, den Ratgeber, Kopfangaben für
-// Suchmaschinen und die Angaben im Impressum. Was nicht ins Repository gehört, kommt aus Umgebungsvariablen bei Netlify:
+// Baut die fertige Seite im Ordner dist: alles aus public, Programm und Stylesheet zusammengefasst, dazu den Ratgeber, Kopfangaben
+// für Suchmaschinen und die Angaben im Impressum. Was nicht ins Repository gehört, kommt aus Umgebungsvariablen bei Netlify:
 //   IMPRESSUM_NAME, IMPRESSUM_STRASSE, IMPRESSUM_ORT, IMPRESSUM_MAIL, IMPRESSUM_TELEFON   Angaben zum Betreiber, nie im Repository
 //   OEFFENTLICH=ja   Suchmaschinen dürfen die Seite aufnehmen. Ohne vollständiges Impressum bricht der Build dann ab.
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { build } from 'esbuild';
+import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { build, transform } from 'esbuild';
 import { esc, seite } from './netlify/lib/geruest.mjs';
 import { ERKLAERUNG, FRAGEN, GEWICHT, GLATT, NAMEN, START, alleFragen, wirkung } from './public/motor.js';
 
 const U = process.env, P = new URL('dist/', import.meta.url), lies = (n) => readFileSync(new URL(n, P), 'utf8'), schreib = (n, t) => writeFileSync(new URL(n, P), t);
 rmSync(P, { recursive: true, force: true }); cpSync(new URL('public/', import.meta.url), P, { recursive: true });
-await build({ entryPoints: ['@netlify/identity'], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'none', outfile: 'dist/identity.js', logLevel: 'info' });
+
+// ---------- Programm und Stylesheet zusammenfassen und verkleinern. Was erst später gebraucht wird (Schläger in 3D, Konto, Ball), bleibt ein
+// eigener Teil und lädt erst dann. Die Namen der Teile enthalten eine Prüfsumme, deshalb darf der Browser sie dauerhaft behalten.
+const identitaet = { name: 'identitaet', setup: (b) => b.onResolve({ filter: /^\.\/identity\.js$/ }, () => b.resolve('@netlify/identity', { kind: 'import-statement', resolveDir: import.meta.dirname })) };
+for (const n of readdirSync(P)) if (n.endsWith('.js')) rmSync(new URL(n, P));
+const { metafile } = await build({ entryPoints: ['public/app.js'], bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'none', outdir: 'dist', entryNames: '[name]', chunkNames: 'teile/[name]-[hash]', plugins: [identitaet], metafile: true });
+const stil = (await transform(lies('stil.css'), { loader: 'css', minify: true, legalComments: 'none' })).code.trim(); schreib('stil.css', stil);
+const vorab = metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => `<link rel="modulepreload" href="${x.path.replace('dist/', '')}">`).join('\n');
 
 const offen = U.OEFFENTLICH === 'ja' && U.CONTEXT === 'production', url = (U.URL ?? '').replace(/^http:/, 'https:').replace(/\/$/, '');
 const PFLICHT = ['IMPRESSUM_NAME', 'IMPRESSUM_STRASSE', 'IMPRESSUM_ORT', 'IMPRESSUM_MAIL'], fehlt = PFLICHT.filter((k) => !U[k]?.trim());
@@ -30,7 +37,8 @@ const kopf = `${url ? `<link rel="canonical" href="${url}/">\n<meta property="og
 <meta property="og:description" content="${kurz}">
 <meta property="og:locale" content="de_DE">
 ${ld([{ '@type': 'WebApplication', name: 'Belagfinder', ...(url && { url: url + '/' }), applicationCategory: 'SportsApplication', operatingSystem: 'Web', inLanguage: 'de', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' }, description: kurz }])}`;
-schreib('index.html', start.replace(/<!--kopf-->[\s\S]*?<!--\/kopf-->/, `<!--kopf-->\n${kopf}\n<!--/kopf-->`));
+// Die Startseite trägt ihr Stylesheet gleich mit sich. Das spart einen Weg zum Server, bevor etwas zu sehen ist. Die übrigen Seiten laden stil.css.
+schreib('index.html', start.replace(/<!--kopf-->[\s\S]*?<!--\/kopf-->/, () => `${vorab}\n${kopf}`).replace('<link rel="stylesheet" href="stil.css">', () => `<style>${stil}</style>`));
 schreib('robots.txt', offen ? `User-agent: *\nDisallow: /api/\n\nSitemap: ${url}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n');
 schreib('_headers', offen ? '# Die Seite ist öffentlich, Suchmaschinen dürfen sie aufnehmen.\n/404.html\n  X-Robots-Tag: noindex\n' : '# Solange OEFFENTLICH nicht auf ja steht, soll keine Suchmaschine die Seite aufnehmen.\n/*\n  X-Robots-Tag: noindex\n');
 

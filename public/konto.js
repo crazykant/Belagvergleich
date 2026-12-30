@@ -6,6 +6,7 @@ import { ARTEN, GENUG, METRIKEN, bogenFuer } from './metriken.js';
 import { AB_RUECKMELDUNGEN, NAMEN, URTEILE, lerne } from './motor.js';
 import { PW_MIN, nameMangel, pwMangel, wegwerf } from './regeln.js';
 import { SEITE, imTest, jetzt, test, vergiss } from './tests.js';
+import { herein, lage, wandere } from './bewegung.js';
 
 const K_VOR = 'belagfinder-vorgemerkt';
 const NAME_HILFE = '3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich, Unterstrich. Jeden Namen gibt es nur einmal, andere sehen ihn nicht.';
@@ -16,7 +17,7 @@ const Z = { art: 'laedt', form: 'neu', bereich: false, konto: null, belag: null,
 const kasten = $('bewertung');
 
 let gemeldet = 0;
-const meld = (text = '', schlecht = false) => { gemeldet = text ? Date.now() : 0; $('bmeld').className = schlecht ? 'schlecht' : ''; $('bmeld').textContent = text; };
+const meld = (text = '', schlecht = false) => { gemeldet = text ? Date.now() : 0; $('bmeld').className = schlecht ? 'schlecht' : ''; $('bmeld').textContent = text; if (text) herein($('bmeld'), 0, -4); };
 const nachOben = () => { const y = $('btitel').getBoundingClientRect().top + scrollY - 24; if (scrollY > y) scrollTo(0, Math.max(0, y)); $('btitel').focus({ preventScroll: true }); };
 
 async function api(weg, { methode = 'GET', d } = {}) {
@@ -126,7 +127,7 @@ function mal() {
   if (Z.art === 'raus' && Z.form === 'neu') holeKarte().catch(() => {}); // läuft im Hintergrund, solange jemand tippt
   if ($('bsuche')) suchfeld('bsuche', () => (D.da ? D.alle.filter((r) => r.id > 0 && (r.zugelassen || spiele(r.id))) : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; });
 }
-const wechsle = (art, mehr = {}) => { Object.assign(Z, { art, ...mehr }); mal(); };
+const wechsle = (art, mehr = {}) => { const neu = art !== Z.art; Object.assign(Z, { art, ...mehr }); mal(); if (neu) herein(kasten, 0, 8); };
 
 // ---------- Eintrittskarte für die Registrierung, mehr dazu in netlify/lib/karte.mts
 let karte = null;
@@ -290,7 +291,11 @@ kasten.addEventListener('click', (e) => {
   }
   const b = x.closest('button');
   if (!b || b.type === 'submit') return;
-  if (b.dataset.form) { Z.mail = $('mail')?.value.trim() ?? Z.mail; meld(); wechsle('raus', { form: b.dataset.form }); }
+  if (b.dataset.form) {
+    const strich = lage(kasten.querySelector('.umsch [aria-pressed=true]')), von = b.dataset.form === 'alt' ? 12 : -12;
+    Z.mail = $('mail')?.value.trim() ?? Z.mail; meld(); wechsle('raus', { form: b.dataset.form });
+    if (strich) { wandere(strich, kasten.querySelector('.umsch [aria-pressed=true]')); herein(kasten.querySelector('.form'), von); }
+  }
   else if (b.dataset.pw) { const f = $(b.dataset.pw), auf = f.type === 'password'; f.type = auf ? 'text' : 'password'; b.textContent = auf ? 'Verbergen' : 'Anzeigen'; }
   else if (b.dataset.tu) tu(b.dataset.tu, b);
 });

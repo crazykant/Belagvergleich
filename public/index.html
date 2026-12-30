@@ -10,6 +10,8 @@
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-gross.png">
 <link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Wer mit #fragen oder #ergebnis kommt, soll nicht erst die Startseite aufblitzen sehen. Die Prüfsumme dieses Skripts steht in netlify.toml. -->
+<script>if(/^#(?!start$|.*_token=)./.test(location.hash))document.documentElement.className='tiefer'</script>
 <link rel="stylesheet" href="stil.css">
 </head>
 <body data-tab="start">
@@ -24,11 +26,11 @@
 <section id="s-start">
  <div class="tisch auftakt">
   <h1>Welcher<br>Belag passt<br>zu dir?</h1>
-  <img class="schlaeger" src="bild/schlaeger-rot.webp" width="1200" height="1687" alt="Tischtennisschläger mit rotem Belag, von oben fotografiert" fetchpriority="high">
+  <img class="schlaeger" src="bild/schlaeger-rot.webp" width="1200" height="1687" alt="Tischtennisschläger mit rotem Belag, von oben fotografiert">
   <div class="los"><p>21 Fragen zu deinem Spiel. Danach siehst du für Vorhand und Rückhand je drei Beläge, mit Zahlen und Begründung.</p><div class="knoepfe"><a class="btn hell" href="#fragen" id="cta">Fragebogen starten</a><a class="text" href="#vergleich">Beläge vergleichen</a></div></div>
  </div>
  <div class="blatt mitglied">
-  <div class="ausschnitt" aria-hidden="true"><img class="schlaeger" src="bild/schlaeger-schwarz.webp" width="1200" height="1687" alt="" loading="lazy"></div>
+  <div class="ausschnitt" aria-hidden="true"><img class="schlaeger" data-src="bild/schlaeger-schwarz.webp" width="1200" height="1687" alt="" loading="lazy"></div>
   <div class="ruf"><h2>Was klebt auf deinem Schläger?</h2><p class="gross">Nach einer Saison weißt du mehr über deinen Belag als jeder Katalog. Such ihn und gib deine Werte ab, das dauert eine Minute.</p><div id="srufsuche"></div></div>
  </div>
  <div class="blatt" id="stimmen"></div>
