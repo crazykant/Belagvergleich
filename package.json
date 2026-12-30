@@ -1,0 +1,27 @@
+{
+  "name": "belagfinder-tischtennis",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Belagfinder für Tischtennis mit Register, Konten und Bewertungen",
+  "scripts": {
+    "build": "node build.mjs",
+    "pruefen": "tsc --noEmit",
+    "test": "node --test --test-force-exit test/*.test.mjs",
+    "vorschau": "node test/server.mjs"
+  },
+  "dependencies": {
+    "@netlify/cache": "^4.2.5",
+    "@netlify/database": "^2.0.6",
+    "@netlify/functions": "^7.1.1",
+    "@netlify/identity": "^2.0.1",
+    "esbuild": "^0.28.2",
+    "unpdf": "^3.1.1"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "^1.0.2",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}
