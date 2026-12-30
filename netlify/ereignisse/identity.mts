@@ -4,6 +4,8 @@ import { sql } from '../lib/db.mts'
 import { pruefeKarte } from '../lib/karte.mts'
 import { nameMangel, wegwerf } from '../../public/regeln.js'
 
+// Diese Datei wird erst mit OEFFENTLICH=ja zur Funktion, build.mjs kopiert sie dann nach netlify/functions. Solange die Seite hinter der Anmeldung bei
+// Netlify liegt, käme der Anmeldedienst nämlich nicht an sie heran (401), und jede Registrierung würde scheitern. Bots kommen dort ohnehin nicht hin.
 export default {
   // Läuft, bevor Netlify ein neues Konto anlegt und die Bestätigungsmail verschickt. Hier scheitern Bots, auch wenn sie das Formular umgehen.
   async userValidate(event: UserValidateEvent) {

@@ -218,6 +218,9 @@ export function rechenweg(r, p) {
 }
 export const punkte = (r, p) => rechenweg(r, p).p;
 
+// Erst mit mindestens einer beantworteten Frage weiß der Finder etwas über diese Schlägerseite. Vorher empfiehlt er nichts.
+export const beantwortet = (ant, seite) => alleFragen().some(([id, , typ]) => { const x = ant[SEITIG[typ] ? `${id}_${seite}` : id]; return !(ant.ohne && BEZUG[id]) && (Array.isArray(x) ? x.length > 0 : x != null); });
+
 // So viele Beläge mit genug Bewertungen braucht es mindestens für einen Vorschlag
 export const MIN_AUSWAHL = 5;
 

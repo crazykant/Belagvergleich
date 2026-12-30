@@ -19,6 +19,9 @@ const stil = (await transform(lies('stil.css'), { loader: 'css', minify: true, l
 const vorab = metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => `<link rel="modulepreload" href="${x.path.replace('dist/', '')}">`).join('\n');
 
 const offen = U.OEFFENTLICH === 'ja' && U.CONTEXT === 'production', url = (U.URL ?? '').replace(/^http:/, 'https:').replace(/\/$/, '');
+// Die Prüfung neuer Konten gibt es nur auf der öffentlichen Seite, warum steht in netlify/ereignisse/identity.mts.
+const pruefung = new URL('netlify/functions/identity.mts', import.meta.url);
+if (offen) cpSync(new URL('netlify/ereignisse/identity.mts', import.meta.url), pruefung); else rmSync(pruefung, { force: true });
 const PFLICHT = ['IMPRESSUM_NAME', 'IMPRESSUM_STRASSE', 'IMPRESSUM_ORT', 'IMPRESSUM_MAIL'], fehlt = PFLICHT.filter((k) => !U[k]?.trim());
 if (offen && fehlt.length) throw new Error(`OEFFENTLICH steht auf ja, aber im Impressum fehlt noch: ${fehlt.join(', ')}`);
 
