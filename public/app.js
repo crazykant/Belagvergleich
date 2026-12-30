@@ -4,7 +4,7 @@ import { D, beiAenderung, genug, hole } from './daten.js';
 import { ARTEN, METRIKEN } from './metriken.js';
 import { AB_RUECKMELDUNGEN, BEZUG, ERKLAERUNG, FRAGEN, GEWICHT, GLATT, MEHR_IST_OK, MEHRERE, MIN_AUSWAHL, MUSS, NAMEN, SCHAETZEN, SEITIG, START, STELL, alleFragen, beantwortet, felder, gelerntes, geschaetzt, kurzprofil, rangliste, rechenweg, staerke, wirkung, wort } from './motor.js';
 import { SEITE, imTest, merke, test, vergiss } from './tests.js';
-import { herein, lage, nadeln, ordne, ruhig, spiele, wandere } from './bewegung.js';
+import { blendeEin, herein, lage, nadeln, ordne, ruhig, spiele, wandere } from './bewegung.js';
 
 // Der Schläger in 3D lädt erst, wenn ihn jemand braucht.
 let probe;
@@ -69,7 +69,7 @@ function rechne() {
   let b = 0, g = 0;
   [...$('stufen').children].forEach((el, i) => { const f = fertig(i), n = zaehlbar(i).length; b += f; g += n; el.style.setProperty('--p', f / n); el.setAttribute('aria-label', `${FRAGEN[i][0]}, ${f} von ${n} beantwortet`); });
   $('zaehler').textContent = `${b} von ${g} Antworten. Überspringen ist erlaubt.`;
-  $('etitel').textContent = nichts ? 'Noch kein Vorschlag' : E.v.genug ? 'Deine Beläge' : 'Das sollte dein Belag können'; $('etitel').className = E.v.genug && !nichts ? 'nurleser' : 'mittel'; $('vorkauf').hidden = nichts;
+  $('etitel').textContent = nichts ? 'Noch kein Vorschlag' : E.v.genug ? 'Deine Beläge' : 'Das sollte dein Belag können'; $('etitel').className = E.v.genug && !nichts ? 'nurleser' : 'mittel'; $('darunter').hidden = nichts;
   E.text = (b < g / 2 ? `Vorläufig, erst ${b} von ${g} Antworten. <a href="#fragen">Fragebogen ${b ? 'fortsetzen' : 'starten'}</a>` : `Aus ${b} von ${g} Antworten.`) + (E.v.genug && b >= g / 2 ? ' Zwei, drei Punkte Unterschied bedeuten nichts.' : '');
 }
 const stand = () => { sichere(K_ANT, { ant, schritt }); nummer = { v: 0, r: 0 }; rechne(); };
@@ -125,7 +125,7 @@ function malErg() {
   if (E.v.leer && E.r.leer) {
     $('erg').innerHTML = `${malTests()}<p class="gross">Beantworte mindestens eine Frage, dann schlägt dir der Finder passende Beläge vor. Je mehr Antworten, desto besser passt der Vorschlag.</p><div class="knoepfe"><a class="btn" href="#fragen">Fragebogen starten</a><a class="text" href="#vergleich">Beläge vergleichen</a></div>`;
     klebe({ auf: $('platz-erg'), belag: jetziger('v') });
-  } else if (!E.v.genug) { $('erg').innerHTML = malWunsch(); klebe({ auf: $('platz-erg') }); }
+  } else if (!E.v.genug) { $('erg').innerHTML = malWunsch(); $('werte').innerHTML = $('weg').innerHTML = ''; klebe({ auf: $('platz-erg') }); }
   else {
     $('erg').innerHTML = `${malTests()}<div class="seitenwahl" role="group" aria-label="Schlägerseite">${['v', 'r'].map((x) => `<button type="button" data-seite="${x}">${SEITE[x]}</button>`).join('')}</div><div class="kopfz" aria-hidden="true"><span>Passt am besten</span><span>Punkte</span></div><div class="kand" id="kand"></div><p class="klein stufe">${E.text}</p><p class="nurleser" role="status" id="ansage"></p><div class="detail" id="detail"></div>`;
     malSeite();
@@ -147,7 +147,7 @@ function malSeite(von = 0) {
   $('kand').innerHTML = e.top.map(({ r, p }, i) => `<button type="button" class="k" data-n="${i}"><span><b>${esc(r.name)}</b>${esc(r.marke)}</span><em>${p}</em></button>`).join('') || (e.leer ? `<p>Zu deiner ${SEITE[seite]} fehlt noch eine Antwort. Danach stehen hier drei Vorschläge.</p><a class="btn" href="#fragen">Fragebogen fortsetzen</a>` : '<p>Für diese Seite passt noch kein zugelassener Belag.</p>');
   $('erg').querySelector('.kopfz').hidden = !e.top.length; $('erg').querySelector('.stufe').hidden = e.leer;
   malKandidat();
-  if (von) for (const el of [$('kand'), $('detail')]) herein(el, von);
+  if (von) for (const el of [$('kand'), $('detail'), $('werte'), $('weg')]) herein(el, von);
 }
 // In schmalen Spalten soll „G-1“ nicht am Bindestrich zerfallen.
 const knapp = (name) => esc(name).replace(/(^|\s)(\S{1,3}-\S{1,3})(?!\S)/g, '$1<span class="nw">$2</span>');
@@ -155,20 +155,20 @@ function malKandidat() {
   const e = E[seite], p = e.p, a = p.akt, t = kandidat();
   for (const b of $('erg').querySelectorAll('[data-seite]')) b.setAttribute('aria-pressed', b.dataset.seite === seite);
   [...$('kand').children].forEach((b, i) => b.matches('button') && b.setAttribute('aria-pressed', e.top[i] === t));
-  if (!t) { $('detail').innerHTML = ''; return klebe({ auf: $('platz-erg'), seite }); }
-  const r = t.r, j = jetziger(seite), [g, x] = gruende(r, p), roz = (k) => D.skala[k](p.ziel[k]), breit = (k) => D.skala[k](.65) - D.skala[k](.5), o = OBER(r), laufe = nadeln($('detail'));
+  if (!t) { for (const x of ['detail', 'werte', 'weg']) $(x).innerHTML = ''; return klebe({ auf: $('platz-erg'), seite }); }
+  const r = t.r, j = jetziger(seite), [g, x] = gruende(r, p), roz = (k) => D.skala[k](p.ziel[k]), breit = (k) => D.skala[k](.65) - D.skala[k](.5), o = OBER(r), laufe = nadeln($('werte'));
   $('detail').innerHTML = `${j && !a && j.art === 'innen' ? `<p class="bitte">Zu deinem ${esc(j.name)} fehlen noch Werte. <a href="#fragen" data-schaetzen>Schätz ihn kurz ein</a>, dann vergleicht der Finder damit.</p>` : ''}<p><b>${a ? 'Gegenüber ' + esc(a.name) : 'Dafür spricht'}:</b> ${g}.</p>${x ? `<p><b>Achtung:</b> ${x}.</p>` : ''}
     <p>Nimm ihn mit ${staerke(p, r)} Schwamm.${o ? ` Die Oberfläche ist ${o}.` : ''}</p>
-    <div class="tab" style="--sp:${a ? 3 : 2};--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${seite}"></i>${knapp(r.name)}</span>${a ? `<span><i class="mk j"></i>${knapp(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
-    ${['f', 'k', 's', 't', 'h', 'o'].map((k) => zeile(seite + '-' + k, k, NAMEN[k], [zahl(roh(r, k)), ...(a ? [zahl(roh(a, k))] : []), `<small>${MEHR_IST_OK[k] ? 'ab' : 'um'} </small>` + zahl(roz(k))], [[seite, roh(r, k)], ...(a ? [['j', roh(a, k)]] : [])], a ? 2 : 1, [roz(k) - (MEHR_IST_OK[k] ? 0 : breit(k)), MEHR_IST_OK[k] ? 1e3 : roz(k) + breit(k)])).join('')}</div>
-    <p class="klein" style="margin-top:14px">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}. Graue Striche: alle bewerteten Beläge.${a?.eigen ? ` Die Werte für ${esc(a.name)} hast du selbst geschätzt.` : ''}</p>
-    ${malRechenweg(r, p)}
-    ${e.akt ? `<p>Dein ${esc(a.name)} kommt auf ${e.akt.p} Punkte.${e.top[0].p - e.akt.p < 4 ? ' Ein Wechsel bringt hier rechnerisch wenig. Ein frisches Exemplar, vielleicht mit dünnerem Schwamm, ist eine echte Alternative.' : ''}${a.zugelassen ? '' : ' Er steht nicht mehr auf der ITTF-Liste und ist im Punktspiel nicht erlaubt.'}</p>` : ''}
     ${malTestknopf(r)}`;
+  $('werte').innerHTML = `<h3>So spielt er sich</h3><div class="tab" style="--sp:${a ? 3 : 2};--zs:repeat(${a ? 3 : 2},var(--s))"><div class="tk"><span></span><span><i class="mk ${seite}"></i>${knapp(r.name)}</span>${a ? `<span><i class="mk j"></i>${knapp(a.name)}</span>` : ''}<span><i class="mk w"></i>Wunsch</span></div>
+    ${['f', 'k', 's', 't', 'h', 'o'].map((k) => zeile(seite + '-' + k, k, NAMEN[k], [zahl(roh(r, k)), ...(a ? [zahl(roh(a, k))] : []), `<small>${MEHR_IST_OK[k] ? 'ab' : 'um'} </small>` + zahl(roz(k))], [[seite, roh(r, k)], ...(a ? [['j', roh(a, k)]] : [])], a ? 2 : 1, [roz(k) - (MEHR_IST_OK[k] ? 0 : breit(k)), MEHR_IST_OK[k] ? 1e3 : roz(k) + breit(k)])).join('')}</div>
+    <p class="klein" style="margin-top:14px">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}${r.nr ? ', ITTF-Nummer ' + esc(r.nr) : ''}. Graue Striche: alle bewerteten Beläge.${a?.eigen ? ` Die Werte für ${esc(a.name)} hast du selbst geschätzt.` : ''}</p>`;
+  $('weg').innerHTML = `${malRechenweg(r, p)}
+    ${e.akt ? `<p>Dein ${esc(a.name)} kommt auf ${e.akt.p} Punkte.${e.top[0].p - e.akt.p < 4 ? ' Ein Wechsel bringt hier rechnerisch wenig. Ein frisches Exemplar, vielleicht mit dünnerem Schwamm, ist eine echte Alternative.' : ''}${a.zugelassen ? '' : ' Er steht nicht mehr auf der ITTF-Liste und ist im Punktspiel nicht erlaubt.'}</p>` : ''}`;
   laufe();
   // Beim ersten Mal klebt noch der alte Belag drauf und wird vor den Augen des Spielers gewechselt.
   if (!begruesst) { begruesst = true; klebe({ auf: $('platz-erg'), seite, belag: a, sofort: true }).then(() => setTimeout(() => ort()[0] === 'ergebnis' && E[seite].genug && klebe({ auf: $('platz-erg'), seite, belag: kandidat()?.r }), 550)); }
-  else klebe({ auf: $('platz-erg'), seite, belag: r });
+  else setTimeout(() => klebe({ auf: $('platz-erg'), seite, belag: kandidat()?.r }), 150); // erst antwortet die Liste, dann bekommt der Schläger die Rechenzeit
 }
 // ---------- Rechenweg: dieselben Zahlen, mit denen motor.js rechnet
 const zw = (x) => Math.abs(x).toFixed(2).replace('.', ','), wert = (x) => (x < 0 ? '−' : '') + zw(x), plus = (x) => (x < 0 ? '−' : '+') + zw(x);
@@ -282,15 +282,18 @@ function malErklaerung() {
 
 // ---------- Startseite
 const punkteReihe = (n) => `<span class="pips" aria-hidden="true">${Array.from({ length: 6 }, (_, i) => `<i${i < n ? ' class="an"' : ''}></i>`).join('')}</span>`;
+let stimmenDa = false;
 function malStart() {
   $('cta').textContent = Object.keys(ant).length ? 'Fragebogen fortsetzen' : 'Fragebogen starten';
   if (!$('ssuche')) { $('srufsuche').innerHTML = suchHtml('ssuche', 'Dein Belag', '', 'z. B. Tenergy 05'); suchfeld('ssuche', () => (D.da ? D.alle.filter((r) => r.id > 0) : null), (r) => { if (r) location.hash = 'bewerten/' + r.id; }); }
   if (!D.da) return;
   const fast = D.frei.filter((r) => r.id > 0 && r.m && !genug(r)).sort((x, y) => y.n - x.n).slice(0, 6), top = D.frei.filter(genug).sort((x, y) => y.n - x.n).slice(0, 6);
+  const einblenden = !stimmenDa || $('stimmen').querySelector('.ein'); stimmenDa = true; // auch wenn die Liste neu gemalt wird, bevor sie jemand gesehen hat
   const reihe = (r, rechts) => `<li><a href="#bewerten/${r.id}"><span><b>${esc(r.name)}</b>${esc(r.marke)}</span>${rechts}</a></li>`;
   $('stimmen').innerHTML = (fast.length ? `<div class="gruppe"><h2>Hier fehlen noch Stimmen</h2><p class="mut">Ab 6 Bewertungen taucht ein Belag in der Liste und im Finder auf.</p><ul class="reihe6">${fast.map((r) => reihe(r, `<span class="rest">${punkteReihe(r.n)}noch ${6 - r.n}</span>`)).join('')}</ul></div>` : '')
     + (top.length ? `<div class="gruppe"><h2>Am häufigsten bewertet</h2><ul class="reihe6">${top.filter((r) => r.id > 0).map((r) => reihe(r, `<span class="rest">${mehrzahl(r.n, 'Bewertung', 'Bewertungen')}</span>`)).join('')}</ul></div>` : '')
     + `<div class="gruppe frei"><h2>${tsd(D.alle.filter((r) => r.id > 0 && r.zugelassen).length)} Beläge, ein Register</h2><p>Noppen innen, kurze und lange Noppen, Anti: Hier steht jeder Belag, der im Punktspiel erlaubt ist. ${D.alle.some((r) => r.m) ? `Mitglieder haben schon ${mehrzahl(D.alle.reduce((s, r) => s + r.m, 0), 'Bewertung', 'Bewertungen')} abgegeben.` : 'Von den Mitgliedern hat noch niemand bewertet. Gib die erste Stimme ab.'}</p><a class="btn zwei" href="#vergleich">Beläge durchsuchen</a></div>`;
+  if (einblenden) { blendeEin($('stimmen').querySelectorAll('.gruppe>:not(ul),.reihe6 li')); blendeEin($('stimmen').querySelectorAll('ul'), (el) => spiele(el, { opacity: [0, 1] }, 300)); }
 }
 function malBasis() {
   const n = D.basis.length;
@@ -313,9 +316,16 @@ function mal() {
   if (t === 'konto') klebe({ auf: $('platz-bew'), seite: 'v', belag: jetziger('v') });
 }
 let tab = null;
-// Zuerst kommt der rote Schläger. Lädt sein Foto erst jetzt, wird er dann hingelegt. Danach laden der schwarze weiter unten und der Ball.
-const held = document.querySelector('.auftakt .schlaeger'), liegt = held.complete ? Promise.resolve() : new Promise((f) => { held.onload = () => { spiele(held, { translate: ['-14px 34px', '0 0'] }, 300); f(); }; held.onerror = f; });
-let ball; const spielAuf = () => (ball ??= liegt.then(() => { const u = document.querySelector('.ausschnitt img'); u.src = u.dataset.src; setTimeout(() => ruhig() || import('./ball.js').then((m) => m.begruesse()).catch(() => {}), 500); }));
+// Auftritt der Startseite, einmal je Laden: Sobald sein Foto da ist, rutscht der rote Schläger auf den Tisch, am Rechner von rechts, am Handy von unten.
+// Danach springt der Ball. Der schwarze Schläger weiter unten lädt erst nach dem roten.
+const held = document.querySelector('.auftakt .schlaeger'), foto = held.complete ? Promise.resolve() : new Promise((f) => { held.onload = held.onerror = f; });
+let auftritt; const spielAuf = () => (auftritt ??= (async () => {
+  const m = document.querySelector('.mitglied'), rahmen = m.querySelector('.ausschnitt'), u = rahmen.querySelector('img');
+  blendeEin([...m.querySelector('.ruf').children]); blendeEin([rahmen], () => { spiele(rahmen, { transform: ['scaleX(1)', 'scaleX(0)'] }, 900, { pseudoElement: '::after' }); spiele(u, { translate: ['24vw 0', '0 0'] }, 900); }, 'zu');
+  await foto; u.src = u.dataset.src; held.classList.add('da');
+  await spiele(held, innerWidth < 620 ? { translate: ['0 72vh', '0 0'], rotate: ['-10deg', '0deg'] } : { translate: ['46vw -9vw', '0 0'], rotate: ['16deg', '0deg'] }, 900, { composite: 'add' })?.finished;
+  if (!ruhig()) (await import('./ball.js')).begruesse();
+})().catch((e) => console.warn(e)));
 function zeig(ev) {
   const [t, id, s] = ort(), strich = lage(document.querySelector('nav [aria-current]'));
   if (tab && tab !== t) { document.body.style.setProperty('--wx', TABS.indexOf(t) < TABS.indexOf(tab) ? '-12px' : '12px'); document.body.dataset.weg = ''; }
@@ -323,7 +333,7 @@ function zeig(ev) {
   for (const x of TABS) if (!BLOCK[x]) $('s-' + x).hidden = x !== (BLOCK[t] ?? t);
   document.querySelectorAll('nav a, .ich').forEach((a) => (a.hash === '#' + t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   if (tab && tab !== t) wandere(strich, document.querySelector('nav [aria-current]'));
-  document.documentElement.className = ''; tab = t; if (t === 'start') spielAuf(); $('zumd').hidden = true; mal();
+  document.documentElement.classList.remove('tiefer'); tab = t; if (t === 'start') spielAuf(); $('zumd').hidden = true; mal();
   if (t === 'fragen') setTimeout(() => holeProbe().catch(() => {}), 2500); // das Ergebnis kommt als Nächstes
   if (t === 'bewerten' || t === 'konto') holeKonto().then((m) => m?.zeig(id, s, t === 'konto'));
   if (ev) scrollTo(0, 0);
@@ -363,7 +373,7 @@ $('erg').addEventListener('click', (e) => {
   if (r) { if (x === 'an') merke(r.id, seite, D.nachId); else vergiss(r.id, seite); const y = scrollY; malErg(); scrollTo(0, y); $('ansage').textContent = x === 'an' ? `${r.voll} ist jetzt im Test.` : `${r.voll} ist nicht mehr im Test.`; $('detail').querySelector(x === 'an' ? 'a[href^="#test"]' : '[data-test]')?.focus({ preventScroll: true }); return; }
   const s = e.target.dataset?.v; if (!s) return; const t = E[s].top.map((x) => x.r.id), a = E[s].p.akt?.id; wahl = [t[0] ?? null, t[1] ?? null, t[2] ?? a ?? null]; handWahl = true; location.hash = 'vergleich';
 });
-$('erg').addEventListener('toggle', (e) => { if (e.target.id === 'rechnung') wegAuf = e.target.open; }, true);
+$('weg').addEventListener('toggle', (e) => { if (e.target.id === 'rechnung') wegAuf = e.target.open; }, true);
 $('platz-erg').addEventListener('click', () => waehle(nummer[seite] + 1));
 $('duell').addEventListener('change', (e) => { const i = +e.target.id.slice(4), n = +e.target.value || null, j = n ? wahl.indexOf(n) : -1; handWahl = true; if (j >= 0 && j !== i) { if (wahl[i]) { wahl[j] = wahl[i]; wahl[i] = n; } } else wahl[i] = n; malDuell(); malListe(); $('slot' + i)?.focus(); herein($('slot' + i)?.parentNode.querySelector('b'), 0, 8); });
 $('alleerk').onclick = () => { const b = $('alleerk'), an = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', an); b.textContent = an ? 'Erklärungen ausblenden' : 'Metriken erklären'; for (const x of $('duell').querySelectorAll('[data-e]')) an ? offen.add(x.dataset.e) : offen.delete(x.dataset.e); malDuell(); };

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-gross.png">
 <link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Wer mit #fragen oder #ergebnis kommt, soll nicht erst die Startseite aufblitzen sehen. Die Prüfsumme dieses Skripts steht in netlify.toml. -->
-<script>if(/^#(?!start$|.*_token=)./.test(location.hash))document.documentElement.className='tiefer'</script>
+<script>document.documentElement.className=/^#(?!start$|.*_token=)./.test(location.hash)?'js tiefer':'js'</script>
 <link rel="stylesheet" href="stil.css">
 </head>
 <body data-tab="start">
@@ -25,7 +25,7 @@
 
 <section id="s-start">
  <div class="tisch auftakt">
-  <h1>Welcher<br>Belag passt<br>zu dir?</h1>
+  <h1><span class="zl" style="--i:0"><span>Welcher</span></span> <span class="zl" style="--i:1"><span>Belag passt</span></span> <span class="zl" style="--i:2"><span>zu dir?</span></span></h1>
   <img class="schlaeger" src="bild/schlaeger-rot.webp" width="1200" height="1687" alt="Tischtennisschläger mit rotem Belag, von oben fotografiert">
   <div class="los"><p>21 Fragen zu deinem Spiel. Danach siehst du für Vorhand und Rückhand je drei Beläge, mit Zahlen und Begründung.</p><div class="knoepfe"><a class="btn hell" href="#fragen" id="cta">Fragebogen starten</a><a class="text" href="#vergleich">Beläge vergleichen</a></div></div>
  </div>
@@ -52,8 +52,8 @@
  <div class="blatt neben">
   <h2 id="etitel" class="nurleser"></h2>
   <div id="erg"></div>
-  <div class="vorkauf" id="vorkauf"><h3>Bevor du kaufst</h3><ul id="hinweise"></ul></div>
  </div>
+ <div class="blatt darunter" id="darunter"><div id="werte"></div><div><div id="weg"></div><div class="vorkauf"><h3>Bevor du kaufst</h3><ul id="hinweise"></ul></div></div></div>
 </section>
 
 <section id="s-vergleich" class="blatt" hidden>
