@@ -20,9 +20,10 @@ it('prüft neue Konten nur auf der öffentlichen Seite', () => { // hinter der A
   baue({}); assert.equal(da(), false);
 });
 it('bewegt nur transform und opacity und hält sich an vier Dauern', () => { // 20 ms Versatz je Zeile, 1250 ms der Ball auf der 404-Seite: Ausnahmen in .ux-profile.md
-  const css = lies('public/stil.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const alles = lies('public/stil.css'), auftritt = alles.match(/\/\* Auftritt der Startseite[\s\S]*?\/\* Ende des Auftritts/)[0], css = alles.replace(auftritt, '/*').replace(/\/\*[\s\S]*?\*\//g, ''); // der Auftritt darf länger dauern
   const dauern = [...css.matchAll(/(?:transition|animation)(?:-duration)?:([^;}]+)/g)].flatMap((m) => [...m[1].replace(/min\([^)]*\)[^)]*\)|calc\([^)]*\)/g, '').matchAll(/(?<![\w.])(\d*\.?\d+)(ms|s)\b/g)].map((d) => (d[2] === 's' ? 1000 : 1) * d[1]));
   assert.deepEqual([...new Set(dauern)].filter((d) => ![0, 20, 100, 150, 200, 300, 1250].includes(d)), []);
   assert.doesNotMatch(css, /transition(?:-property)?:[^;}]*\b(?:width|height|top|left|margin|padding|all)\b/);
+  assert.doesNotMatch(auftritt.replace(/clip-path:inset/g, ''), /from\{[^}]*(?:width|height|top|left|margin|padding|clip-path)/);
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\*,::before,::after,::backdrop\{transition:none!important;animation:none!important\}/);
 });

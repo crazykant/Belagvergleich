@@ -29,6 +29,15 @@ export function nadeln(kasten) {
   };
 }
 
+// Startseite: Was beim Scrollen ins Bild kommt, blendet einmal ein. Was beim Laden schon zu sehen ist, bleibt stehen.
+// klasse versteckt ein Element bis dahin, wie(element, wievieltes) zeigt es.
+const hoch = (el, i) => spiele(el, { opacity: [0, 1], transform: ['translateY(32px)', 'none'] }, 600, { delay: Math.min(400, i * 70), fill: 'backwards' });
+export function blendeEin(liste, wie = hoch, klasse = 'ein') {
+  if (ruhig()) return;
+  const io = new IntersectionObserver((l) => { let i = 0; for (const { isIntersecting, target } of l) if (isIntersecting) { io.unobserve(target); target.classList.remove(klasse); wie(target, i++); } }, { rootMargin: '0px 0px -10% 0px' });
+  for (const el of liste) if (el.getBoundingClientRect().top > innerHeight * .9) { el.classList.add(klasse); io.observe(el); }
+}
+
 // Beim Umsortieren gleiten die Zeilen an ihren neuen Platz. Nur was auf dem Bildschirm liegt, bewegt sich.
 export function ordne(kasten, neu) {
   if (ruhig()) return neu();

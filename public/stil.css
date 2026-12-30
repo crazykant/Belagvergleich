@@ -32,7 +32,7 @@ b{font-weight:720}a{color:inherit;text-decoration-thickness:1.5px;text-underline
 .kante nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:currentColor;transform-origin:0 100%}
 .kante nav a:hover::after{height:3px}.kante nav a[aria-current]::after{height:6px}
 .kante::after{content:"";position:absolute;right:0;bottom:-1px;left:0;height:calc(18*var(--e));background:#fff}@media(min-width:620px){.kante::after{left:calc(120*var(--e))}}[data-tab=start] .kante::after{display:none}
-:is([data-tab=ergebnis],[data-tab=bewerten]) .kante::after{display:none}@media(min-width:1000px),(min-width:700px) and (orientation:landscape){:is([data-tab=ergebnis],[data-tab=bewerten]) .kante::after{display:block;left:52vw}}
+:is([data-tab=ergebnis],[data-tab=bewerten]) .kante::after{display:none}@media(min-width:1000px),(min-width:700px) and (orientation:landscape){:is([data-tab=ergebnis],[data-tab=bewerten]) .kante::after{display:block;left:40vw}}
 .marke small{align-self:center;margin-left:.45em;padding:.1em .42em .16em;font-size:.68em;font-weight:720;letter-spacing:0;color:var(--tinte);background:var(--holz)}.marke{position:absolute;left:var(--rand);top:0;height:var(--boden);display:flex;align-items:center;color:#fff;font-size:clamp(19px,5.4vw,24px);font-weight:850;letter-spacing:-.045em;text-decoration:none}
 @media(min-width:620px){.marke{left:var(--links);top:var(--boden);height:var(--band);color:var(--tinte);font-size:clamp(20px,1.8vw,30px)}.kante nav{left:auto;gap:clamp(16px,2.4vw,44px)}.kante nav a{font-size:clamp(15px,1.15vw,19px)}}
 
@@ -120,9 +120,9 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .umsch button::after,.seitenwahl button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:var(--tinte);transform-origin:0 100%}.umsch button:hover::after,.seitenwahl button:hover::after{height:3px}
 .umsch [aria-pressed=true],.seitenwahl [aria-pressed=true]{color:var(--tinte)}.umsch [aria-pressed=true]::after,.seitenwahl [aria-pressed=true]::after{height:7px}.seitenwahl [data-seite=v][aria-pressed=true]::after{background:var(--rot)}
 
-/* Bühne mit dem Schläger, daneben Text */
-.platz{height:min(92vw,46svh);min-height:290px;padding-left:var(--innen)}
-#buehne{position:absolute;inset:0}#bleinwand{position:absolute;z-index:4;left:0;top:calc(-1*(var(--boden) + var(--band)));width:100%;height:calc(100% + var(--boden) + var(--band));pointer-events:none;visibility:hidden}
+/* Bühne mit dem Schläger, daneben die Antwort, darunter die Werte. Die Bühne läuft nicht mit, sie gehört zur Seite wie jedes andere Bild. */
+.platz{height:clamp(200px,34svh,64vw);padding-left:var(--innen)}
+#buehne{position:absolute;inset:0}#bleinwand{position:absolute;z-index:4;left:0;top:calc(-1*(var(--boden) + var(--band)));width:100%;height:calc(100% + var(--boden) + var(--band) + 26vw);pointer-events:none;visibility:hidden} /* größer als der Tisch, damit der Belag beim Wechsel über den Rand fliegen kann */
 #buehne.an #bleinwand{visibility:visible}#buehne.an #bbild,#buehne.an #btext{display:none}
 #bbild{position:absolute;max-width:none;height:auto;width:var(--bb);left:var(--bx);top:var(--by);transform:rotate(var(--bw));transform-origin:50% 36.76%}
 /* Ohne WebGL: die Prägung nur als Licht und Schatten in der Farbe des Gummis */
@@ -130,13 +130,16 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 .probe .tisch{overflow:visible;cursor:pointer}#s-bewerten .tisch{cursor:default}
 .probe .neben{padding-left:var(--rand);background:#fff;position:relative}
 @media(max-width:999px){.probe .neben{padding-top:20px}}@media(min-width:620px) and (max-width:999px){.probe .neben{padding-left:var(--links)}}
-@media(min-width:1000px),(min-width:700px) and (orientation:landscape){.probe{display:grid;grid-template-columns:52vw minmax(0,1fr)}.probe .platz{position:sticky;z-index:4;top:0;height:calc(100svh - 219*var(--e));min-height:520px;max-height:62vw}.probe .neben{padding:clamp(28px,3.4vw,56px) clamp(24px,4vw,72px) clamp(40px,5vw,80px)}}
+@media(min-width:1000px),(min-width:700px) and (orientation:landscape){.probe{display:grid;grid-template-columns:40vw minmax(0,1fr)}.probe .platz{z-index:4;height:clamp(320px,calc(100svh - 219*var(--e)),54vw)}.probe .neben{padding:clamp(28px,3.4vw,56px) var(--rand) clamp(40px,5vw,80px) clamp(24px,4vw,72px)}
+ .darunter{grid-column:1/-1}#bleinwand{width:calc(100% + 16vw);height:calc(100% + var(--boden) + var(--band))}}
+.darunter{padding-top:0}#werte .tab{margin-top:14px}
+@media(min-width:1000px){#weg .rechnung{margin-top:0}.darunter{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 6vw;padding-top:clamp(28px,3.4vw,56px)}}
 #erg>.gross{margin:18px 0 28px}.kand>.btn{margin-top:18px}.kand{margin-top:6px}.k{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 16px;width:100%;min-height:68px;padding:11px 18px 12px 0;border:0;box-shadow:inset 0 -1px var(--haar);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative;overflow:hidden;isolation:isolate;transition:color .1s}
 .k::before{content:"";position:absolute;z-index:-1;inset:0;background:url(bild/belag-rot.webp) 50% 40%/120% auto;transform:translateX(-101%);opacity:0;transition:opacity .1s linear,transform 0s .1s}.r .k::before{background-image:url(bild/belag-schwarz.webp)}.k>span{padding-right:18px;transition:transform .2s var(--aus)}
 .k b{display:block;font-size:clamp(21px,1.75vw,26px);font-weight:800;letter-spacing:-.03em;line-height:1.12}.k span{font-size:15px;line-height:1.3}.k em{font-style:normal;font-size:clamp(26px,2.2vw,34px);font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.k:hover b{text-decoration:underline;text-decoration-thickness:3px}
 .k[aria-pressed=true]{color:#fff}.k[aria-pressed=true]::before{transform:none;opacity:1;transition:transform .3s var(--aus)}.k[aria-pressed=true]>span{transform:translateX(18px)}.k[aria-pressed=true]:hover b{text-decoration:none}
 .kopfz{display:flex;justify-content:space-between;padding:16px 18px 6px 0;font-size:15px;color:var(--grau)}
-.detail{margin-top:26px}.detail p+p{margin-top:12px}.detail .btn{margin-top:26px}.detail .klein+p{margin-top:10px}.klein{font-size:15px;color:var(--grau)}.stufe{margin-top:12px}.mittel{font-size:clamp(32px,3.2vw,48px)}
+.detail{margin-top:26px}:is(.detail,#weg)>p+p{margin-top:12px}.detail .btn{margin-top:26px}#werte:empty,#weg:empty{display:none}.klein{font-size:15px;color:var(--grau)}.stufe{margin-top:12px}.mittel{font-size:clamp(32px,3.2vw,48px)}
 .vorkauf{margin-top:56px}.vorkauf li{padding:14px 0;border-bottom:1px solid var(--haar)}.vorkauf ul{margin-top:14px;border-top:3px solid var(--tinte)}
 .worte{margin-top:20px}.zuwenig{margin-top:26px}.zuwenig .btn{margin-top:20px}
 
@@ -160,7 +163,7 @@ select{padding-right:42px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='
 
 /* Rechenweg unter dem Vorschlag */
 .rechnung{margin-top:24px;border:solid var(--tinte);border-width:3px 0 1px}.rechnung summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;font-size:18px;font-weight:720;letter-spacing:-.015em;line-height:1.25;cursor:pointer;list-style:none}.rechnung summary::-webkit-details-marker{display:none}.rechnung summary:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
-.rechnung summary::after{content:"";flex:none;width:15px;height:9px;margin-right:3px;background:currentColor;clip-path:polygon(0 0,50% 65%,100% 0,100% 30%,50% 100%,0 30%);transition:transform .2s}.rechnung[open] summary::after{transform:scaleY(-1)}.rechnung>p{margin:0 0 16px;max-width:38em}.rechnung>.klein{margin:14px 0 20px}.detail .rechnung+p{margin-top:20px}
+.rechnung summary::after{content:"";flex:none;width:15px;height:9px;margin-right:3px;background:currentColor;clip-path:polygon(0 0,50% 65%,100% 0,100% 30%,50% 100%,0 30%);transition:transform .2s}.rechnung[open] summary::after{transform:scaleY(-1)}.rechnung>p{margin:0 0 16px;max-width:38em}.rechnung>.klein{margin:14px 0 20px}#weg .rechnung+p{margin-top:20px}
 .rw{border-top:1px solid var(--haar)}.ra{display:grid;grid-template-columns:minmax(0,1fr) 27% 58px;gap:0 12px;align-items:center;min-height:50px;padding:2px 0;border-bottom:1px solid var(--haar)}.ra>.z{margin:0;text-align:right;font-size:18px}
 .bal{height:12px;background:linear-gradient(var(--rot),var(--rot)) 0/var(--b) 100% no-repeat;transform-origin:0 50%}.rechnung.r .bal{background-image:linear-gradient(var(--schwarz),var(--schwarz))}
 .rs{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-top:14px!important}.rs b{font-size:21px;font-weight:800;letter-spacing:-.03em}
@@ -264,10 +267,16 @@ dialog,dialog::backdrop{opacity:0;transition:opacity .15s var(--ein),transform .
 .detail>p,.detail>.knoepfe{animation:blende .15s}.rechnung[open]>:not(summary){animation:ab .2s var(--aus)}
 .rechnung[open] .bal{animation:wachse .3s var(--aus) min(var(--i)*20ms,200ms) backwards}
 @view-transition{navigation:auto}::view-transition-old(root){animation-duration:.15s;animation-timing-function:var(--ein)}::view-transition-new(root){animation-duration:.2s;animation-timing-function:var(--aus)}
-/* Startseite: Der Schläger wird hingelegt. Beim Scrollen dreht er sich ein Stück, weil ihn die Bewegung mitnimmt. */
-.auftakt .schlaeger{animation:auflegen .3s var(--aus)}@keyframes auflegen{from{translate:-14px 34px}}
+/* Auftritt der Startseite: Die Zeilen der Überschrift kommen nacheinander hoch, dann Text und Knopf. Schläger, Ball und alles beim Scrollen
+   steuert app.js. Die Zeiten sind länger als sonst, die Ausnahme steht in .ux-profile.md. Wer von einer anderen Ansicht zurückkommt, sieht ihn nicht noch einmal. */
+.zl,.zl>span{display:block}.zl{clip-path:inset(-.12em -.3em -.16em)}
+.zl>span{animation:zeile .7s var(--aus) calc(var(--i)*90ms) backwards}@keyframes zeile{from{transform:translateY(130%)}}
+.auftakt .los p{animation:hoch .6s var(--aus) .3s backwards}.auftakt .knoepfe{animation:hoch .6s var(--aus) .42s backwards}@keyframes hoch{from{opacity:0;transform:translateY(24px)}}
+[data-weg] .auftakt :is(.zl>span,p,.knoepfe){animation:none}.js .auftakt .schlaeger:not(.da){visibility:hidden}
+.ein{opacity:0}.ausschnitt::after{content:"";position:absolute;z-index:1;inset:0 -1px 0 0;background:#fff;transform:scaleX(0);transform-origin:0 50%}.ausschnitt.zu::after{transform:none}@media print{.ein{opacity:1}.ausschnitt::after{display:none}}
+/* Ende des Auftritts. Beim Scrollen drehen sich die Schläger ein Stück, weil sie die Bewegung mitnimmt. */
 @supports(animation-timeline:view()){
- .auftakt{view-timeline:--auftakt}.auftakt .schlaeger{animation:auflegen .3s var(--aus),mitgehen linear both;animation-timeline:auto,--auftakt;animation-range:normal,exit}
+ .auftakt{view-timeline:--auftakt}.auftakt .schlaeger{animation:mitgehen linear both;animation-timeline:--auftakt;animation-range:exit}
  .ausschnitt{view-timeline:--ausschnitt}.ausschnitt .schlaeger{animation:drehen linear both;animation-timeline:--ausschnitt}
 }
 @keyframes mitgehen{to{rotate:7deg}}@keyframes drehen{from{rotate:-10deg}to{rotate:10deg}}
