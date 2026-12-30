@@ -11,7 +11,7 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 - `netlify/functions/seiten.mts`: das Register als fertige Seiten unter `/belaege` und `/belaege/marke`, dazu `/sitemap.xml`. Startwerte kommen dort nie vor.
 - `netlify/functions/register-abgleich.mts`: sucht am 5. jedes Monats nach einer neuen Zulassungsliste (PDF des DTTB, freier Abgleich auf GitHub) und trägt Änderungen ein. Weicht eine Liste zu stark ab, ändert er nichts und schreibt den Grund in die Tabelle `abgleiche`.
 - `netlify/functions/gewichte-anpassen.mts`: stellt jeden Montag die Gewichte aus den Rückmeldungen nach, die Rechnung steht in `netlify/lib/lernen.mts`.
-- `netlify/functions/identity.mts`: prüft jede Registrierung, bevor Netlify das Konto anlegt, und löscht Bewertungen und Rückmeldungen, wenn ein Konto im Dashboard gelöscht wird.
+- `netlify/ereignisse/identity.mts`: wird auf der öffentlichen Seite zur Funktion `identity`, prüft jede Registrierung, bevor Netlify das Konto anlegt, und löscht Bewertungen und Rückmeldungen, wenn ein Konto im Dashboard gelöscht wird.
 - `netlify/database/migrations/`: Tabellen und Startbestand. Angewendete Dateien nie ändern, sondern eine neue anlegen.
 
 ## Regeln der Seite
@@ -31,7 +31,8 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 ## Schutz
 
 - Konten: Benutzername und Kennung sind in der Datenbank eindeutig, Groß- und Kleinschreibung zählt nicht. Namen wie „admin“ sind gesperrt, Wegwerfadressen auch.
-- Registrierung: Feld, das nur Bots ausfüllen, dazu eine unterschriebene Karte mit Rechenaufgabe, 4 Sekunden bis 2 Stunden gültig und nur einmal verwendbar. Der Schlüssel dafür entsteht in der Datenbank. Je mehr neue Konten in einer Stunde, desto schwerer die Aufgabe.
+- Registrierung, solange die Seite nicht öffentlich ist: Netlify legt das Konto direkt an, ohne Prüfung. Der Anmeldedienst käme hinter der Anmeldung bei Netlify nicht an die Prüfung heran, und jede Registrierung würde scheitern (Antwort 422). Fremde erreichen die Registrierung dort ohnehin nicht. `build.mjs` nimmt die Prüfung (`netlify/ereignisse/identity.mts`) deshalb erst mit `OEFFENTLICH=ja` auf.
+- Registrierung auf der öffentlichen Seite: Feld, das nur Bots ausfüllen, dazu eine unterschriebene Karte mit Rechenaufgabe, 4 Sekunden bis 2 Stunden gültig und nur einmal verwendbar. Der Schlüssel dafür entsteht in der Datenbank. Je mehr neue Konten in einer Stunde, desto schwerer die Aufgabe.
 - Anfragen: höchstens 100 je Minute und IP-Adresse an `/api/`, höchstens 10 Karten in 3 Minuten. Mehr als zwei solche Regeln erlaubt der kostenlose Tarif nicht.
 - Kopfzeilen in `netlify.toml`: nur eigene Dateien, nur verschlüsselt, keine Einbettung in fremde Seiten.
 - Fällt die Registrierung aus, steht der Grund im Protokoll der Funktion `identity` („Registrierung abgelehnt: …“).
@@ -58,6 +59,7 @@ npm run build && npm run vorschau        Testserver auf http://localhost:8787
 npm run vorschau 8788 beispiel           dasselbe mit frei erfundenen Bewertungen
 npm run vorschau 8788 startwerte=datei.json   dasselbe mit Startwerten
 npm run vorschau 8788 fertig             zeigt den Ordner dist, so wie Netlify ihn ausliefert
+npm run vorschau 8788 oeffentlich        prüft neue Konten wie auf der öffentlichen Seite
 ```
 
 Der Testserver ersetzt den Anmeldedienst von Netlify. Bestätigungsmails verschickt er nicht, ihre Links stehen unter `/__mails`.

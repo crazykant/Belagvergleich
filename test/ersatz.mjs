@@ -79,7 +79,7 @@ export class Anmeldedienst {
 async function lade(name) {
   const ziel = `${WURZEL}.netlify/test/${name.replace(/\W+/g, '_')}-${process.pid}.mjs`; // eigener Name je Prozess, falls zwei Testserver zugleich bauen
   mkdirSync(`${WURZEL}.netlify/test`, { recursive: true });
-  await build({ entryPoints: [`${WURZEL}netlify/functions/${name}.mts`], bundle: true, packages: 'external', platform: 'node', format: 'esm', outfile: ziel, logLevel: 'error' });
+  await build({ entryPoints: [`${WURZEL}netlify/${name === 'identity' ? 'ereignisse' : 'functions'}/${name}.mts`], bundle: true, packages: 'external', platform: 'node', format: 'esm', outfile: ziel, logLevel: 'error' });
   return import(pathToFileURL(ziel) + '?' + Date.now());
 }
 
@@ -124,7 +124,7 @@ export async function umgebung({ treiber = 'server', kontext = 'betreiber', ordn
     return antwort;
   };
   const ereignis = async (name, art, daten) => { await hole(name); return lauf.run({ context: null }, () => funktionen[name].default[art](daten)); };
-  // Wie bei Netlify: vor jedem neuen Konto läuft userValidate, deny() lehnt es ab.
+  // Wie bei Netlify auf der öffentlichen Seite: vor jedem neuen Konto läuft userValidate, deny() lehnt es ab. Auf der verschlossenen Seite fehlt dieser Schritt.
   if (pruefen) dienst.pruefer = async (user) => { let nein = false; const e = await ereignis('identity', 'userValidate', { user, deny: () => { nein = true; } }); return nein ? false : e; };
   return { zustand, db, dienst, geleert, aufrufe, speicher, rufe, ereignis, lade, basis, extern, ende: () => { globalThis.fetch = holen; } };
 }

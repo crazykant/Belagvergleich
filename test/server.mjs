@@ -1,5 +1,6 @@
-// Lokaler Testserver: node test/server.mjs [Port] [beispiel] [fertig] [startwerte=datei.json]
+// Lokaler Testserver: node test/server.mjs [Port] [beispiel] [fertig] [oeffentlich] [startwerte=datei.json]
 // Änderungen in public sind nach dem Neuladen zu sehen. Mit "fertig" zeigt er stattdessen den Ordner dist, so wie Netlify ihn ausliefert.
+// Mit "oeffentlich" prüft er neue Konten wie auf der öffentlichen Seite, sonst wie auf der verschlossenen gar nicht.
 // Mit "beispiel" füllt er die Datenbank mit frei erfundenen Bewertungen, damit man Ergebnis und Vergleich sieht.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,7 @@ const port = +(process.argv[2] ?? 8787), beispiel = process.argv.includes('beisp
 const datei = process.argv.find((x) => x.startsWith('startwerte='))?.slice(11);
 if (datei) process.env.STARTWERTE = packe(JSON.parse(await readFile(datei, 'utf8')));
 const ordner = process.argv.includes('fertig') ? ['dist', 'public'] : ['public', 'dist'];
-const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei, pruefen: true });
+const wurzel = new URL('..', import.meta.url).pathname, u = await umgebung({ besitzer: !!datei, pruefen: process.argv.includes('oeffentlich') });
 u.basis.wert = `http://localhost:${port}`;
 if (beispiel) {
   await u.db.exec(`select setseed(0.42);

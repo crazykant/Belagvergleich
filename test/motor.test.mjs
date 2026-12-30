@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { BEZUG, FRAGEN, GEWICHT, START, STELL, alleFragen, alsSeite, gelerntes, geschaetzt, gueltig, lerne, nurSeite, profil, punkte, rangliste, rechenweg, staerke, vergleichsbelag } from '../public/motor.js';
+import { BEZUG, FRAGEN, GEWICHT, START, STELL, alleFragen, alsSeite, beantwortet, gelerntes, geschaetzt, gueltig, lerne, nurSeite, profil, punkte, rangliste, rechenweg, staerke, vergleichsbelag } from '../public/motor.js';
 import { belaege, bogen, seitig, zufall } from './beispiel.mjs';
 
 const nah = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} statt ${b}`);
@@ -50,6 +50,15 @@ describe('Formel', () => {
     const wenig = { ...B[0], id: 998, n: 2, c: Object.fromEntries(Object.keys(B[0].c).map((k) => [k, 2])) }, m = vergleichsbelag(wenig, { eigen: { 998: { t: 5, s: 5, k: 5 } } }); nah(m.w.t, (wenig.w.t * 2 + 5 * STELL.eigen) / (2 + STELL.eigen));
     assert.equal(vergleichsbelag(B[0], { eigen: { [B[0].id]: e } }), B[0]); assert.deepEqual(nurSeite(a, 'v').eigen, e); assert.equal(nurSeite(a, 'r').eigen, undefined);
     assert.ok(gueltig({ ttr: 1, eigen: e })); for (const f of [{ eigen: e }, { ttr: 1, eigen: { x: 1 } }, { ttr: 1, eigen: { t: 11 } }, { ttr: 1, eigen: 5 }]) assert.equal(gueltig(f), false);
+  });
+  it('weiß erst nach einer Antwort etwas über eine Schlägerseite', () => {
+    const [allgemein] = alleFragen().filter(([, , t]) => !['s', 'm'].includes(t)), [einseitig] = alleFragen().filter(([id, , t]) => ['s', 'm'].includes(t) && !BEZUG[id]), [bezug] = Object.keys(BEZUG), seiten = (a) => ['v', 'r'].map((s) => beantwortet(a, s));
+    assert.deepEqual(seiten({}), [false, false]);
+    assert.deepEqual(seiten({ belag_v: 1, staerke_v: '2,0 mm', eigen: { 1: { t: 8 } } }), [false, false]); // der jetzige Belag allein ist noch keine Antwort
+    assert.deepEqual(seiten({ [allgemein[0]]: 0 }), [true, true]);
+    assert.deepEqual(seiten({ [einseitig[0] + '_v']: einseitig[2] === 'm' ? [0] : 0, [einseitig[0] + '_r']: einseitig[2] === 'm' ? [] : null }), [true, false]);
+    const typ = alleFragen().find(([id]) => id === bezug)[2], k = ['s', 'm'].includes(typ) ? bezug + '_v' : bezug;
+    assert.equal(beantwortet({ [k]: typ === 'm' || typ === 'x' ? [0] : 0 }, 'v'), true); assert.equal(beantwortet({ ohne: true, [k]: typ === 'm' || typ === 'x' ? [0] : 0 }, 'v'), false);
   });
   it('wendet gelernte Faktoren und Startwerte an', () => {
     const vor = profil({ armzug_v: 0 }, 'v', null); lerne({ fassung: 2, faktor: { h: 1.5 }, start: { t: .6 }, zahl: 40 });

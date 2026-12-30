@@ -13,7 +13,7 @@ const NAME_HILFE = '3 bis 20 Zeichen: Buchstaben, Ziffern, Punkt, Strich, Unters
 // art: laedt, aus (Anmeldung nicht eingeschaltet), raus (anmelden oder Konto anlegen), mail (Bestätigung steht aus),
 // vergessen, passwort (neues setzen), name (anderen Benutzernamen wählen), drin
 // belag: der Belag im Bogen. test: Schlägerseite, wenn es um eine Rückmeldung nach dem Testen geht, sonst null. bereich: true unter #konto
-const Z = { art: 'laedt', form: 'neu', bereich: false, konto: null, belag: null, test: null, entwurf: lade('belagfinder-entwurf') ?? {}, mail: '', pw: '', offenMail: false };
+const Z = { art: 'laedt', form: 'neu', bereich: false, konto: null, belag: null, test: null, entwurf: lade('belagfinder-entwurf') ?? {}, mail: '', pw: '', feld: '', offenMail: false }; // mail und pw: zuletzt abgeschickt, nur im Speicher. feld: getippt, noch nicht abgeschickt
 const kasten = $('bewertung');
 
 let gemeldet = 0;
@@ -39,6 +39,7 @@ function deutsch(e) {
   if (/validate email|invalid format/i.test(t)) return 'Diese Mail-Adresse stimmt nicht.';
   if (/signups not allowed|signup.*disabled/i.test(t)) return 'Neue Konten sind gerade abgeschaltet.';
   if (/token not found|expired|invalid.*token/i.test(t)) return 'Dieser Link gilt nicht mehr. Hast du ihn schon benutzt, melde dich einfach an. Sonst fordere eine neue Mail an.';
+  if (/webhook/i.test(t)) return 'Neue Konten gehen gerade nicht. Der Fehler liegt an der Seite, nicht an deinen Angaben.';
   if (/failed to fetch|networkerror|load failed/i.test(t)) return 'Keine Verbindung. Prüf dein Netz und versuch es noch einmal.';
   return 'Das hat gerade nicht geklappt. Versuch es gleich noch einmal.';
 }
@@ -48,7 +49,7 @@ const feld = (id, label, typ, attr, hilfe = '') => {
   const ein = `<input id="${id}" type="${typ}" ${attr} aria-describedby="${id}-h ${id}-f">`;
   return `<div class="such"><label for="${id}">${label}</label>${typ === 'password' ? `<div class="pw">${ein}<button type="button" class="text" data-pw="${id}">Anzeigen</button></div>` : ein}<small id="${id}-h">${hilfe}</small><p class="fehler" id="${id}-f" hidden></p></div>`;
 };
-const F_MAIL = (hilfe) => feld('mail', 'Mail-Adresse', 'email', `autocomplete="email" autocapitalize="off" value="${esc(Z.mail)}"`, hilfe);
+const F_MAIL = (hilfe) => feld('mail', 'Mail-Adresse', 'email', `autocomplete="email" autocapitalize="off" value="${esc(Z.feld)}"`, hilfe);
 const F_PW = (neu, label = 'Passwort') => feld('pw', label, 'password', `autocomplete="${neu ? 'new' : 'current'}-password"`, neu ? `Mindestens ${PW_MIN} Zeichen. Nimm eins, das du nirgends sonst benutzt.` : '');
 // Honigtopf: Menschen sehen das Feld nicht, Bots füllen es aus und scheitern damit auf dem Server.
 const F_FALLE = '<div class="falle" aria-hidden="true"><label>Betreff, bitte leer lassen<input id="betreff" name="betreff" type="text" tabindex="-1" autocomplete="off"></label></div>';
@@ -162,6 +163,8 @@ async function holeIch() {
   }
 }
 
+// Sobald die Daten unterwegs sind, sind die Felder leer. So bleibt am gemeinsamen Gerät nichts stehen.
+const leere = (text) => { Z.feld = ''; for (const f of kasten.querySelectorAll('.form input')) { if (f.closest('.pw')) { f.type = 'password'; f.parentNode.querySelector('.text').textContent = 'Anzeigen'; } f.value = ''; } meld(text); };
 const falsch = (id, text) => { const f = $(id + '-f'), el = $(id); f.textContent = text; f.hidden = false; el.setAttribute('aria-invalid', 'true'); return el; };
 const TU = {
   async registrieren() {
@@ -171,20 +174,20 @@ const TU = {
     else if (wegwerf(mail)) f.push(falsch('mail', 'Wegwerfadressen gehen hier nicht. Nimm eine Adresse, die du behältst.'));
     if (pm) f.push(falsch('pw', pm));
     if (f.length) return f[0].focus();
-    Object.assign(Z, { mail, pw });
     const n = await api('name', { methode: 'POST', d: { name } });
     if (!n.frei) return falsch('name', n.gueltig ? 'Dieser Benutzername ist schon vergeben.' : nameMangel(name) || 'Diesen Benutzernamen kannst du nicht nehmen.').focus();
+    Object.assign(Z, { mail, pw }); leere('Dein Konto wird angelegt.');
     const u = await I.signup(mail, pw, { benutzername: name, karte: await karteJetzt(), falle }).catch((e) => { throw (e.status ?? e.cause?.status) === 401 ? new Error('Das Konto wurde nicht angelegt. Lade die Seite neu und versuch es noch einmal.') : e; });
-    if (u.confirmedAt) { await holeIch(); return; }
+    if (u.confirmedAt) { if (await holeIch()) meld(); return; }
     merkeOrt(); // nach dem Klick in der Mail geht es mit diesem Belag weiter
-    wechsle('mail'); nachOben();
+    meld(); wechsle('mail'); nachOben();
   },
   async anmelden() {
     const mail = $('mail').value.trim(), pw = $('pw').value, f = [];
     if (!mail || !$('mail').validity.valid) f.push(falsch('mail', 'Bitte gib deine Mail-Adresse ein.'));
     if (!pw) f.push(falsch('pw', 'Bitte gib dein Passwort ein.'));
     if (f.length) return f[0].focus();
-    Object.assign(Z, { mail, pw });
+    Object.assign(Z, { mail, pw }); leere('Du wirst angemeldet.');
     try { await I.login(mail, pw); } catch (e) { if (/not confirmed/i.test(e.message)) { wechsle('raus', { offenMail: true }); } throw e; }
     Z.offenMail = false;
     if (await holeIch()) { meld(); nachOben(); }
@@ -194,10 +197,11 @@ const TU = {
     await I.signup(Z.mail, Z.pw, {}).catch((e) => { if ((e.status ?? e.cause?.status) !== 401) throw e; }); // 401: Das Konto gibt es nicht. Das verrät die Seite nicht.
     meld('Wenn die letzte Mail älter als 15 Minuten ist, kommt gleich eine neue.');
   },
-  vergessen() { Z.mail = $('mail').value.trim(); meld(); wechsle('vergessen'); $('mail').focus(); },
+  vergessen() { Z.feld = $('mail').value.trim(); meld(); wechsle('vergessen'); $('mail').focus(); },
   async zuruecksetzen() {
     const mail = Z.mail = $('mail').value.trim();
     if (!mail || !$('mail').validity.valid) return falsch('mail', 'Bitte gib deine Mail-Adresse ein.').focus();
+    leere('Die Mail wird angefordert.');
     // Ob es das Konto gibt, verrät die Seite nicht.
     await I.requestPasswordRecovery(mail).catch((e) => { if ((e.status ?? e.cause?.status) !== 404) throw e; });
     wechsle('raus', { form: 'alt' }); meld('Wenn es zu dieser Adresse ein Konto gibt, ist jetzt eine Mail mit einem Link unterwegs.'); nachOben();
@@ -205,7 +209,7 @@ const TU = {
   async neuesPasswort() {
     const pw = $('pw').value, m = pwMangel(pw);
     if (m) return falsch('pw', m).focus();
-    await I.updateUser({ password: pw });
+    leere('Dein Passwort wird gespeichert.'); await I.updateUser({ password: pw });
     if (await holeIch()) meld('Dein neues Passwort gilt ab sofort.');
   },
   async passwortAendern() {
@@ -293,7 +297,7 @@ kasten.addEventListener('click', (e) => {
   if (!b || b.type === 'submit') return;
   if (b.dataset.form) {
     const strich = lage(kasten.querySelector('.umsch [aria-pressed=true]')), von = b.dataset.form === 'alt' ? 12 : -12;
-    Z.mail = $('mail')?.value.trim() ?? Z.mail; meld(); wechsle('raus', { form: b.dataset.form });
+    Z.feld = $('mail')?.value.trim() ?? ''; meld(); wechsle('raus', { form: b.dataset.form });
     if (strich) { wandere(strich, kasten.querySelector('.umsch [aria-pressed=true]')); herein(kasten.querySelector('.form'), von); }
   }
   else if (b.dataset.pw) { const f = $(b.dataset.pw), auf = f.type === 'password'; f.type = auf ? 'text' : 'password'; b.textContent = auf ? 'Verbergen' : 'Anzeigen'; }
