@@ -5,11 +5,12 @@
 <title>Belagfinder: Welcher Tischtennisbelag passt zu dir?</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="21 Fragen zu deinem Spiel, danach drei Beläge für Vorhand und Rückhand. Dazu ein Register aller zugelassenen Beläge mit Bewertungen von Spielern.">
-<meta name="theme-color" content="#46532a">
+<meta name="theme-color" content="#0c0e10">
 <!--kopf--><!--/kopf-->
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-gross.png">
-<link rel="preload" href="fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/breit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/text.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Wer mit #fragen oder #ergebnis kommt, soll nicht erst die Startseite aufblitzen sehen. Die Prüfsumme dieses Skripts steht in netlify.toml. -->
 <script>document.documentElement.className=/^#(?!start$)./.test(location.hash)?'js tiefer':'js'</script>
 <link rel="stylesheet" href="stil.css">
@@ -96,7 +97,7 @@
  <div><h3>Welche Beläge im Register stehen</h3><p id="regtext"></p>
  <p>Grundlage ist die <a id="dttb" href="https://www.tischtennis.de/fileadmin/documents/Satzungen_Ordnungen/Zulassung/2026-10-01_LARC.pdf">Zulassungsliste der ITTF in der Fassung des DTTB</a>, ergänzt um neuere Nummern aus einem <a href="https://github.com/etbuti/ittf-larc-offline-check">freien Abgleich der Liste</a>. Die Seite sucht jeden Monat selbst nach einer neuen Fassung. Verliert ein Belag die Zulassung, verschwindet er aus Vorschlägen, Liste und Vergleich. Als deinen jetzigen Belag kannst du ihn weiter angeben. Alle Angaben ohne Gewähr.</p>
  <p><a href="/belaege">Alle zugelassenen Beläge nach Marken</a></p></div>
- <div><h3>Woher die Bilder kommen</h3><p>Schläger und Tisch hat <a href="https://unsplash.com/photos/a-ping-pong-paddle-resting-on-top-of-a-blue-and-green-table-v2rAiw1DX_Y">miniperde auf Unsplash</a> fotografiert, das Holz unter dem Belag stammt aus einem <a href="https://www.pexels.com/photo/wood-grain-82256/">Foto von tbee auf Pexels</a>. Die Markennamen auf dem Schläger sind wegretuschiert, der schwarze Belag und der Farbton des Tischs sind nachbearbeitet. Die Prägung am Fuß des Belags ist echten Belägen nachempfunden, mit Name, Marke und ITTF-Nummer. Die Logos der Hersteller zeigt sie nicht.</p></div>
+ <div><h3>Woher die Bilder kommen</h3><p>Schläger und Tisch hat <a href="https://unsplash.com/photos/a-ping-pong-paddle-resting-on-top-of-a-blue-and-green-table-v2rAiw1DX_Y">miniperde auf Unsplash</a> fotografiert, das Holz unter dem Belag stammt aus einem <a href="https://www.pexels.com/photo/wood-grain-82256/">Foto von tbee auf Pexels</a>. Die Markennamen auf dem Schläger sind wegretuschiert, der schwarze Belag und die Farben von Tisch und Boden sind nachbearbeitet. Die Prägung am Fuß des Belags ist echten Belägen nachempfunden, mit Name, Marke und ITTF-Nummer. Die Logos der Hersteller zeigt sie nicht.</p></div>
  </div>
 </section>
 

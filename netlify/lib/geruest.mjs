@@ -21,7 +21,7 @@ export function seite({ titel, kurz, pfad, url = '', pfade = [], daten = [], tes
 <title>${esc(/Belagfinder/.test(titel) ? titel : titel + ' | Belagfinder')}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(kurz)}">
-<meta name="theme-color" content="#46532a">
+<meta name="theme-color" content="#0c0e10">
 ${url ? `<link rel="canonical" href="${url}${pfad}">\n<meta property="og:url" content="${url}${pfad}">\n<meta property="og:image" content="${url}/bild/teilen.jpg">\n` : ''}<meta property="og:type" content="article">
 <meta property="og:title" content="${esc(titel)}">
 <meta property="og:description" content="${esc(kurz)}">
@@ -29,7 +29,8 @@ ${url ? `<link rel="canonical" href="${url}${pfad}">\n<meta property="og:url" co
 <meta property="og:site_name" content="Belagfinder">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon-gross.png">
-<link rel="preload" href="/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/breit.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/stil.css">
 ${ld.length ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': ld }).replace(/</g, '\\u003c')}</script>\n` : ''}</head>
 <body>

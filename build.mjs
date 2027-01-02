@@ -83,7 +83,7 @@ schreib('ratgeber.html', seite({ titel: 'Welcher Tischtennisbelag passt zu mir?'
 if (['deploy-preview', 'branch-deploy'].includes(U.CONTEXT)) for (const n of readdirSync(P).filter((n) => n.endsWith('.html'))) schreib(n, lies(n).replace(/(<a class="marke"[^>]*>Belagfinder)</, '$1 <small>Test</small><'));
 
 // ---------- Größe: Was die Startseite lädt, bis alles zu sehen ist, gepackt gerechnet. Wird es mehr als erlaubt, bricht der Build ab, bevor es jemand merkt.
-const GRENZE = { 'Text und Programm': [55, ['index.html', 'app.js', ...metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => x.path.replace('dist/', ''))]], 'Bilder und Schrift': [430, ['bild/schlaeger-rot.webp', 'bild/schlaeger-schwarz.webp', 'bild/tisch-quer.webp', 'bild/boden.webp', 'bild/ball.webp', 'fonts/libre-franklin.woff2']] };
+const GRENZE = { 'Text und Programm': [55, ['index.html', 'app.js', ...metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => x.path.replace('dist/', ''))]], 'Bilder und Schrift': [430, ['bild/schlaeger-rot.webp', 'bild/schlaeger-schwarz.webp', 'bild/tisch-dunkel-quer.webp', 'bild/boden-dunkel.webp', 'bild/ball.webp', 'fonts/text.woff2', 'fonts/breit.woff2']] };
 const kb = (n) => { const d = readFileSync(new URL(n, P)); return (/\.(html|js)$/.test(n) ? brotliCompressSync(d).length : d.length) / 1024; };
 for (const [was, [grenze, dateien]] of Object.entries(GRENZE)) {
   const ist = Math.ceil(dateien.reduce((s, n) => s + kb(n), 0));
