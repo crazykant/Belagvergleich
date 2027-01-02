@@ -47,8 +47,9 @@ Website mit Fragebogen, Vergleich, Register aller von der ITTF zugelassenen Bel�
 
 ## Gestaltung
 
-- Die Seite ist ein Tisch von oben: Boden, weiße Linie, Tischfläche. Kopfzeile und Rand sind Ausschnitte desselben Fotos, gerechnet in Einheiten des Bildes (`--e` in `stil.css`).
-- Rot ist Vorhand, Schwarz ist Rückhand, auch auf dem Schläger. Eine Schrift: Libre Franklin.
+- Die Seite ist ein Tisch von oben in einer dunklen Halle: Boden, Rand, weiße Linie, Platte. Kopfzeile und Rand sind Ausschnitte desselben Fotos, gerechnet in Einheiten des Bildes (`--e` in `stil.css`).
+- Rot ist Vorhand. Die Rückhand ist auf dem Schläger schwarz, in Punkten und Balken hell, weil Schwarz auf dunklem Grund verschwindet.
+- Schrift: zwei Schnitte aus Mona Sans, unter eigenem Namen, weil der Name geschützt ist (`fonts/breit.woff2`, `fonts/text.woff2`).
 - Regeln für Aussehen und Bewegung stehen in `.ux-profile.md`, mit allen Ausnahmen.
 - Ladezeit: Die Startseite trägt ihr Stylesheet in sich, der schwarze Schläger lädt nach dem roten, der Ball zuletzt. Ein kleines Skript im Kopf verhindert, dass bei `#fragen` erst die Startseite aufblitzt. Wer es ändert, trägt die neue Prüfsumme in `netlify.toml` ein, `npm test` nennt sie.
 - Bilder und Lizenzen stehen in `public/lizenzen.txt`. Markennamen auf dem fotografierten Schläger sind entfernt, damit kein Hersteller bevorzugt wirkt.

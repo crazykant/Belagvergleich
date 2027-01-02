@@ -6,8 +6,8 @@ import { KOPF } from './mailkopf.mts'
 export interface Brief { betreff: string; html: string; text: string }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const SCHRIFT = `font-family:'Libre Franklin','Helvetica Neue',Helvetica,Arial,sans-serif`
-const absatz = (inhalt: string, mehr = '') => `<p style="margin:0 0 16px;${SCHRIFT};font-size:17px;line-height:1.55;color:#11181a;${mehr}">${inhalt}</p>`
+const SCHRIFT = `font-family:'Helvetica Neue',Helvetica,Arial,sans-serif`
+const absatz = (inhalt: string, mehr = '') => `<p style="margin:0 0 16px;${SCHRIFT};font-size:17px;line-height:1.55;color:#15181b;${mehr}">${inhalt}</p>`
 
 interface Teile { betreff: string; vorschau: string; titel: string; absaetze: string[]; knopf: [string, string]; danach?: string[]; liste?: [string, [string, string][]]; gruss?: string; klein: string[]; seite: string }
 
@@ -16,21 +16,21 @@ function brief({ betreff, vorschau, titel, absaetze, knopf: [knopf, ziel], danac
   const fett = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), glatt = (t: string) => t.replaceAll('**', '')
   const html = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(betreff)}</title></head>
-<body style="margin:0;padding:0;background:#edf1f1">
+<body style="margin:0;padding:0;background:#e6e9ec">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(vorschau)}${'&#8199;&#65279;&#847; '.repeat(60)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#edf1f1"><tr><td align="center" style="padding:24px 10px 40px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#e6e9ec"><tr><td align="center" style="padding:24px 10px 40px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff">
-<tr><td style="font-size:0;line-height:0"><img src="cid:kopf" width="600" alt="Belagfinder" style="display:block;width:100%;max-width:600px;height:auto;border:0;background:#154f5e;color:#ffffff;${SCHRIFT};font-size:32px;font-weight:800;line-height:90px;text-align:center"></td></tr>
+<tr><td style="font-size:0;line-height:0"><img src="cid:kopf" width="600" alt="Belagfinder" style="display:block;width:100%;max-width:600px;height:auto;border:0;background:#434b52;color:#ffffff;${SCHRIFT};font-size:32px;font-weight:800;line-height:90px;text-align:center"></td></tr>
 <tr><td style="padding:22px 8% 34px">
-<h1 style="margin:0 0 18px;${SCHRIFT};font-size:36px;line-height:1.05;font-weight:800;letter-spacing:-1.2px;color:#11181a">${esc(titel)}</h1>
+<h1 style="margin:0 0 18px;${SCHRIFT};font-size:34px;line-height:1.08;font-weight:800;letter-spacing:-1.2px;color:#15181b">${esc(titel)}</h1>
 ${absaetze.map((t) => absatz(fett(t))).join('\n')}
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 24px"><tr><td bgcolor="#11181a" style="background:#11181a"><a href="${esc(ziel)}" style="display:inline-block;padding:18px 30px;${SCHRIFT};font-size:18px;line-height:1.2;font-weight:700;color:#ffffff;text-decoration:none">${esc(knopf)}</a></td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 24px"><tr><td bgcolor="#d5142c" style="background:#d5142c"><a href="${esc(ziel)}" style="display:inline-block;padding:18px 30px;${SCHRIFT};font-size:18px;line-height:1.2;font-weight:700;color:#ffffff;text-decoration:none">${esc(knopf)}</a></td></tr></table>
 ${danach.map((t) => absatz(fett(t))).join('\n')}
-${liste ? `<h2 style="margin:34px 0 10px;${SCHRIFT};font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.5px;color:#11181a">${esc(liste[0])}</h2>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:3px solid #11181a">${liste[1].map(([a, b]) => `<tr><td style="padding:13px 0 14px;border-bottom:1px solid #d2d9da;${SCHRIFT};font-size:17px;line-height:1.45;color:#11181a"><b>${esc(a)}</b><br><span style="color:#546064">${esc(b)}</span></td></tr>`).join('')}</table>` : ''}
+${liste ? `<h2 style="margin:34px 0 10px;${SCHRIFT};font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.5px;color:#15181b">${esc(liste[0])}</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:3px solid #15181b">${liste[1].map(([a, b]) => `<tr><td style="padding:13px 0 14px;border-bottom:1px solid #d3d8dd;${SCHRIFT};font-size:17px;line-height:1.45;color:#15181b"><b>${esc(a)}</b><br><span style="color:#565f66">${esc(b)}</span></td></tr>`).join('')}</table>` : ''}
 ${gruss ? absatz(fett(gruss).replaceAll('\n', '<br>'), 'margin-top:28px') : ''}
 </td></tr>
-<tr><td style="padding:22px 8% 26px;background:#154f5e">${klein.map((t) => `<p style="margin:0 0 10px;${SCHRIFT};font-size:14px;line-height:1.5;color:#ffffff;word-break:break-word">${fett(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#ffffff">${u}</a>`)}</p>`).join('')}
+<tr><td style="padding:22px 8% 26px;background:#15181b">${klein.map((t) => `<p style="margin:0 0 10px;${SCHRIFT};font-size:14px;line-height:1.5;color:#ffffff;word-break:break-word">${fett(t).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#ffffff">${u}</a>`)}</p>`).join('')}
 <p style="margin:16px 0 0;${SCHRIFT};font-size:14px;line-height:1.5;color:#ffffff"><a href="${seite}/impressum" style="color:#ffffff">Impressum</a> &nbsp; <a href="${seite}/datenschutz" style="color:#ffffff">Datenschutz</a></p></td></tr>
 </table></td></tr></table></body></html>`
   const text = [titel, ...absaetze.map(glatt), `${knopf}:\n${ziel}`, ...danach.map(glatt), ...(liste ? [`${liste[0]}\n${liste[1].map(([a, b]) => `- ${a} ${b}`).join('\n')}`] : []), ...(gruss ? [glatt(gruss)] : []), ...klein.map(glatt).filter((t) => !t.includes(ziel)), `Impressum: ${seite}/impressum\nDatenschutz: ${seite}/datenschutz`].join('\n\n')
