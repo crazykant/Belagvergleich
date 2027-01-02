@@ -30,6 +30,7 @@ ${url ? `<link rel="canonical" href="${url}${pfad}">\n<meta property="og:url" co
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon-gross.png">
 <link rel="preload" href="/fonts/libre-franklin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/farbwahl.js"></script>
 <link rel="stylesheet" href="/stil.css">
 ${ld.length ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': ld }).replace(/</g, '\\u003c')}</script>\n` : ''}</head>
 <body>

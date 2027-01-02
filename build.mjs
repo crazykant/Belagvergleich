@@ -15,6 +15,7 @@ rmSync(P, { recursive: true, force: true }); cpSync(new URL('public/', import.me
 // eigener Teil und lädt erst dann. Die Namen der Teile enthalten eine Prüfsumme, deshalb darf der Browser sie dauerhaft behalten.
 for (const n of readdirSync(P)) if (n.endsWith('.js')) rmSync(new URL(n, P));
 const { metafile } = await build({ entryPoints: ['public/app.js', 'public/kontakt.js'], bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'none', outdir: 'dist', entryNames: '[name]', chunkNames: 'teile/[name]-[hash]', metafile: true });
+cpSync(new URL('entwurf/farbwahl.js', import.meta.url), new URL('farbwahl.js', P)); // nur in der Testumgebung
 const stil = (await transform(lies('stil.css'), { loader: 'css', minify: true, legalComments: 'none' })).code.trim(); schreib('stil.css', stil);
 const vorab = metafile.outputs['dist/app.js'].imports.filter((x) => x.kind === 'import-statement').map((x) => `<link rel="modulepreload" href="${x.path.replace('dist/', '')}">`).join('\n');
 
